@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "doop.fullname" . | trunc 56 | trimSuffix "-" }}-health
+  labels:
+    {{- include "doop.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.nodeSelector }}
+  nodeSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.affinity }}
+  affinity:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  containers:
+    - name: health
+      image: {{ include "doop.image" . | quote }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      command: ["node", "-e"]
+      env:
+        - name: HEALTH_URL
+          value: {{ printf "http://%s:%v/healthz" (include "doop.fullname" .) .Values.service.port | quote }}
+      args:
+        - |
+          fetch(process.env.HEALTH_URL, { signal: AbortSignal.timeout(10000) })
+            .then(async (response) => {
+              if (!response.ok || (await response.json()).ok !== true) process.exitCode = 1
+            })
+            .catch(error => { console.error(error.message); process.exitCode = 1 })

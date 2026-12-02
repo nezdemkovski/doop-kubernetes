@@ -1,0 +1,96 @@
+name: Release chart
+
+on:
+  push:
+    tags: ['doop-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-doop-chart
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.19.0
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        id: pages
+      - name: Publish chart archive and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(helm show chart charts/doop | sed -n 's/^version: //p')
+          if [[ "$GITHUB_REF" != "refs/tags/doop-$version" ]]; then
+            printf 'Run this workflow on refs/tags/doop-%s\n' "$version" >&2
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            exit 0
+          fi
+          package_dir=$(mktemp -d)
+          helm package charts/doop --destination "$package_dir"
+          archive="doop-$version.tgz"
+          (cd "$package_dir" && sha256sum "$archive" > "$archive.sha256")
+          gh release create "$GITHUB_REF_NAME" \
+            "$package_dir/$archive" "$package_dir/$archive.sha256" \
+            --verify-tag --title "Doop Helm chart $version" --notes-from-tag
+      - name: Index released charts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          mkdir site
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
+            '.[] | select(.draft == false and .prerelease == false and (.tag_name | startswith("doop-"))) | .assets[].browser_download_url' > release-urls
+          while IFS= read -r url; do
+            case "$url" in
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/doop-"*"/doop-"*.tgz)
+                archive=${url##*/}
+                curl --fail --silent --show-error --location --retry 3 "$url" -o "site/$archive"
+                curl --fail --silent --show-error --location --retry 3 "$url.sha256" -o "site/$archive.sha256"
+                read -r expected_digest _ < "site/$archive.sha256"
+                [[ "$expected_digest" =~ ^[0-9a-f]{64}$ ]]
+                printf '%s  %s\n' "$expected_digest" "site/$archive" | sha256sum --check
+                ;;
+            esac
+          done < release-urls
+          ls site/doop-*.tgz >/dev/null
+          helm repo index site --url "$PAGES_URL"
+          cp docs/index.html site/index.html
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: site
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        id: deployment

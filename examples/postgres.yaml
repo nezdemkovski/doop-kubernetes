@@ -1,0 +1,13 @@
+doop:
+  publicURL: https://doop.example.com
+  # The Secret contains BETTER_AUTH_SECRET and DATABASE_URL.
+  existingSecret: doop-runtime
+
+database:
+  mode: external
+
+# The chart still deploys its own RustFS instance and private bucket.
+ingress:
+  enabled: true
+  className: nginx
+  tlsSecretName: doop-tls

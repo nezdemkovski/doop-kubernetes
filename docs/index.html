@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Community Helm repository for Doop on Kubernetes.">
+  <title>Doop on Kubernetes</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.6; }
+    body { margin: 0; }
+    main { max-width: 42rem; margin: 12vh auto 0; padding: 1.5rem; }
+    h1 { font-size: clamp(2rem, 8vw, 3.75rem); line-height: 1.1; }
+    pre { overflow-x: auto; padding: 1rem; border: 1px solid GrayText; border-radius: 0.4rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Doop on Kubernetes</h1>
+    <p>The community Helm repository for the Doop design canvas and MCP server.</p>
+    <pre><code>helm repo add doop https://nezdemkovski.github.io/doop-kubernetes
+helm repo update
+helm search repo doop --versions</code></pre>
+    <p><a href="https://github.com/nezdemkovski/doop-kubernetes#quick-start">Installation and configuration</a> ·
+      <a href="https://github.com/nezdemkovski/doop-kubernetes/releases">Releases</a> · <a href="index.yaml">Helm index</a></p>
+  </main>
+</body>
+</html>
