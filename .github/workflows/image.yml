@@ -38,19 +38,21 @@ jobs:
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
       - name: Confirm the version has not been published
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          token=$(curl -fsS --retry 3 'https://ghcr.io/token?service=ghcr.io&scope=repository:nezdemkovski/doop:pull' | jq -er .token)
-          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer $token" \
-            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
-            "https://ghcr.io/v2/nezdemkovski/doop/manifests/$VERSION")
-          case "$status" in
-            404) ;;
-            200) echo "::error::Image tag $VERSION is already published"; exit 1 ;;
-            *) echo "::error::Could not verify image tag $VERSION (HTTP $status)"; exit 1 ;;
-          esac
+          package=user/packages/container/doop
+          if response=$(gh api --include "$package"); then
+            tags=$(gh api --paginate "$package/versions?per_page=100" --jq '.[].metadata.container.tags[]')
+            if grep -Fqx -- "$VERSION" <<< "$tags"; then
+              echo "::error::Image tag $VERSION is already published"
+              exit 1
+            fi
+          elif [[ "$(awk 'NR == 1 { print $2 }' <<< "$response")" != 404 ]]; then
+            echo "::error::Could not check the Doop package before publishing"
+            exit 1
+          fi
       - name: Check out upstream release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
