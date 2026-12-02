@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+psql --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --set ON_ERROR_STOP=1 <<'SQL'
+\getenv doop_password DOOP_DATABASE_PASSWORD
+CREATE ROLE doop LOGIN PASSWORD :'doop_password';
+ALTER DATABASE doop OWNER TO doop;
+REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
+REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;
+SQL

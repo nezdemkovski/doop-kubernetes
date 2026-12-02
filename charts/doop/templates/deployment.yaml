@@ -1,0 +1,236 @@
+{{- include "doop.validate" . -}}
+{{- $runtimeSecret := include "doop.runtimeSecret" . -}}
+{{- $s3Service := include "doop.s3Service" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "doop.fullname" . }}
+  labels:
+    {{- include "doop.labels" . | nindent 4 }}
+spec:
+  # Open collaboration rooms and upload tickets live in the process.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "doop.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "doop.selectorLabels" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: {{ ne $s3Service "" }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or (eq .Values.database.mode "bundled") (eq .Values.storage.type "bundled") }}
+      initContainers:
+        {{- if eq .Values.database.mode "bundled" }}
+        - name: postgres-ready
+          image: {{ include "doop.backendImage" .Values.postgresql.image | quote }}
+          securityContext:
+            {{- include "doop.restrictedContainer" . | nindent 12 }}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              for attempt in $(seq 1 90); do
+                if psql --no-password -XAt -c 'SELECT 1' >/dev/null 2>&1; then
+                  exit 0
+                fi
+                sleep 2
+              done
+              echo "Bundled PostgreSQL is unreachable with the Doop database credentials." >&2
+              exit 1
+          env:
+            - name: PGHOST
+              value: {{ include "doop.postgresName" . | quote }}
+            - name: PGUSER
+              value: doop
+            - name: PGDATABASE
+              value: doop
+            - name: PGCONNECT_TIMEOUT
+              value: "2"
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $runtimeSecret }}
+                  key: DOOP_DATABASE_PASSWORD
+        {{- end }}
+        {{- if eq .Values.storage.type "bundled" }}
+        - name: rustfs-bootstrap
+          image: {{ include "doop.backendImage" .Values.rustfs.cliImage | quote }}
+          securityContext:
+            {{- include "doop.restrictedContainer" . | nindent 12 }}
+          command: ["/bin/sh", "/bootstrap/bootstrap.sh"]
+          env:
+            - name: HOME
+              value: /tmp
+            - name: RUSTFS_URL
+              value: {{ printf "http://%s:9000" $s3Service | quote }}
+            - name: BUCKET
+              value: {{ .Values.storage.s3.bucket | quote }}
+            - name: REGION
+              value: {{ .Values.storage.s3.region | quote }}
+            {{- range $key := list "RUSTFS_ACCESS_KEY" "RUSTFS_SECRET_KEY" "ACCESS_KEY_ID" "SECRET_ACCESS_KEY" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $runtimeSecret }}
+                  key: {{ $key }}
+            {{- end }}
+          volumeMounts:
+            - name: rustfs-bootstrap
+              mountPath: /bootstrap
+              readOnly: true
+            - name: rustfs-tmp
+              mountPath: /tmp
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: doop
+          image: {{ include "doop.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "doop.restrictedContainer" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 4400
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "4400"
+            - name: HOME
+              value: /tmp
+            - name: BETTER_AUTH_URL
+              value: {{ .Values.doop.publicURL | quote }}
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default $runtimeSecret .Values.doop.existingSecret | quote }}
+                  key: {{ ternary .Values.doop.authSecretKey "BETTER_AUTH_SECRET" (ne .Values.doop.existingSecret "") | quote }}
+            {{- if not .Values.doop.existingSecret }}
+            - name: SECRETS_ENCRYPTION_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $runtimeSecret }}
+                  key: SECRETS_ENCRYPTION_KEYS
+            {{- end }}
+            {{- if eq .Values.database.mode "bundled" }}
+            - name: DOOP_DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $runtimeSecret }}
+                  key: DOOP_DATABASE_PASSWORD
+            - name: DATABASE_URL
+              value: {{ printf "postgres://doop:$(DOOP_DATABASE_PASSWORD)@%s:5432/doop" (include "doop.postgresName" .) | quote }}
+            {{- else if eq .Values.database.mode "external" }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default .Values.doop.existingSecret .Values.database.existingSecret | quote }}
+                  key: {{ .Values.database.secretKey | quote }}
+            {{- end }}
+            {{- if ne .Values.storage.type "local" }}
+            - name: BUCKET
+              value: {{ .Values.storage.s3.bucket | quote }}
+            - name: REGION
+              value: {{ .Values.storage.s3.region | quote }}
+            {{- if $s3Service }}
+            - name: ENDPOINT
+              value: {{ printf "http://$(%s_SERVICE_HOST):%v" ($s3Service | upper | replace "-" "_") (ternary 9000 .Values.storage.s3.servicePort (eq .Values.storage.type "bundled")) | quote }}
+            {{- else if .Values.storage.s3.endpoint }}
+            - name: ENDPOINT
+              value: {{ .Values.storage.s3.endpoint | quote }}
+            {{- end }}
+            {{- $s3Secret := ternary $runtimeSecret .Values.storage.s3.existingSecret (eq .Values.storage.type "bundled") }}
+            {{- if $s3Secret }}
+            - name: ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $s3Secret | quote }}
+                  key: {{ ternary "ACCESS_KEY_ID" .Values.storage.s3.accessKeyKey (eq .Values.storage.type "bundled") | quote }}
+            - name: SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $s3Secret | quote }}
+                  key: {{ ternary "SECRET_ACCESS_KEY" .Values.storage.s3.secretKeyKey (eq .Values.storage.type "bundled") | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.doop.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp
+            - name: chromium-shm
+              mountPath: /dev/shm
+      volumes:
+        {{- if eq .Values.storage.type "bundled" }}
+        - name: rustfs-bootstrap
+          configMap:
+            name: {{ $s3Service }}
+        - name: rustfs-tmp
+          emptyDir: {}
+        {{- end }}
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "doop.claimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+        - name: chromium-shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

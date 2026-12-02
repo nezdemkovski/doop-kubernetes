@@ -1,0 +1,39 @@
+name: Test chart
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.19.0
+      - run: scripts/lint.sh
+      - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
+        with:
+          cluster_name: doop-chart
+      - run: scripts/smoke-test.sh kind-doop-chart
+      - name: Show test cluster status on failure
+        if: failure()
+        run: |
+          kubectl --context kind-doop-chart get pods,services,pvc --all-namespaces || true
+          kubectl --context kind-doop-chart get events --all-namespaces --sort-by=.lastTimestamp || true
+          for release in doop doop-postgres doop-rustfs external-doop; do
+            kubectl --context kind-doop-chart -n doop-chart-test logs deployment/"$release" || true
+          done
+          for init in postgres-ready rustfs-bootstrap; do
+            kubectl --context kind-doop-chart -n doop-chart-test logs deployment/doop -c "$init" || true
+          done

@@ -1,0 +1,38 @@
+doop:
+  publicURL: https://doop.example.com
+  existingSecret: doop-runtime
+  extraEnv:
+    - name: SIGNUP_EMAIL_DOMAINS
+      value: example.com
+    - name: SMTP_HOST
+      value: smtp.example.com
+    - name: SMTP_USER
+      value: doop@example.com
+    - name: SMTP_PASS
+      valueFrom:
+        secretKeyRef:
+          name: doop-runtime
+          key: SMTP_PASS
+    - name: EMAIL_FROM
+      value: Doop <doop@example.com>
+    - name: SECRETS_ENCRYPTION_KEYS
+      valueFrom:
+        secretKeyRef:
+          name: doop-runtime
+          key: SECRETS_ENCRYPTION_KEYS
+
+database:
+  mode: external
+
+storage:
+  type: s3
+  s3:
+    bucket: doop-assets
+    region: us-east-1
+    # Leave endpoint unset for AWS S3. Custom endpoints must work with the upstream AWS SDK.
+    existingSecret: doop-s3
+
+ingress:
+  enabled: true
+  className: nginx
+  tlsSecretName: doop-tls

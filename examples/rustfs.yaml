@@ -1,0 +1,9 @@
+# Use an existing RustFS ClusterIP Service in the same namespace as Doop.
+# PostgreSQL is still deployed by the Doop chart.
+storage:
+  type: s3
+  s3:
+    bucket: doop-assets
+    serviceName: rustfs
+    servicePort: 9000
+    existingSecret: doop-s3

@@ -1,0 +1,113 @@
+image:
+  repository: ghcr.io/nezdemkovski/doop
+  # The chart appVersion is used when tag is empty.
+  tag: ""
+  digest: sha256:6fcebd95efcf42637b395dc0aaaadbaa51593dbffcd9e5b200ab511c832da51e
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+doop:
+  publicURL: http://localhost:4400
+  # Optional Secret override. The chart generates credentials by default.
+  existingSecret: ""
+  authSecretKey: BETTER_AUTH_SECRET
+  # Kubernetes EnvVar entries. Use valueFrom for SMTP, SSO and other secrets.
+  extraEnv: []
+
+credentials:
+  # Optional Secret containing the bundled credentials. See the README for keys.
+  existingSecret: ""
+
+database:
+  # bundled deploys PostgreSQL; external uses a Secret.
+  mode: bundled
+  # Defaults to doop.existingSecret for external PostgreSQL if set.
+  existingSecret: ""
+  secretKey: DATABASE_URL
+
+postgresql:
+  image:
+    repository: postgres
+    tag: 18.6-alpine
+    digest: sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b
+  persistence:
+    existingClaim: ""
+    storageClass: ""
+    size: 5Gi
+    retain: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+storage:
+  # bundled deploys RustFS; s3 connects to your bucket; local uses the app PVC.
+  type: bundled
+  s3:
+    bucket: doop-assets
+    region: us-east-1
+    endpoint: ""
+    # Alternative to endpoint for an existing IPv4 ClusterIP Service in this namespace.
+    serviceName: ""
+    servicePort: 9000
+    # When omitted, the upstream AWS SDK uses its default credential chain.
+    existingSecret: ""
+    accessKeyKey: ACCESS_KEY_ID
+    secretKeyKey: SECRET_ACCESS_KEY
+
+rustfs:
+  image:
+    repository: rustfs/rustfs
+    tag: "1.0.7"
+    digest: sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+  cliImage:
+    repository: rustfs/rc
+    tag: v0.1.38
+    digest: sha256:3c080aff53f0d3b06554fd08711d05c80be40bd7e56001874d7df5e18d5ec88a
+  persistence:
+    existingClaim: ""
+    storageClass: ""
+    size: 10Gi
+    retain: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+
+persistence:
+  # Enable for local asset storage.
+  enabled: false
+  existingClaim: ""
+  # An empty string uses the cluster default; "-" disables dynamic provisioning.
+  storageClass: ""
+  size: 5Gi
+  # Retain a chart-created claim on uninstall.
+  retain: true
+
+service:
+  port: 4400
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Uses the hostname from doop.publicURL.
+  tlsSecretName: ""
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+
+# The default community build provides linux/amd64. Override for custom images.
+nodeSelector:
+  kubernetes.io/arch: amd64
+tolerations: []
+affinity: {}
+podAnnotations: {}
