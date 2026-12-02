@@ -34,7 +34,11 @@ The package grants this repository's Actions workflow write access.
 After reviewing the upstream release and its migrations, dispatch `image.yml`
 from `main` with the exact upstream version and commit. Use the digest from the
 workflow summary when updating the chart. Retain the published tags and deploy
-by digest.
+by digest. If GHCR accepted the image but the workflow stopped before writing
+the summary, use `docker buildx imagetools inspect ghcr.io/nezdemkovski/doop:<version>`
+to recover the top-level digest. Pull by that digest and verify the image's
+`org.opencontainers.image.revision` and `org.opencontainers.image.version`
+labels against the intended upstream release before pinning it.
 
 ## Publish a chart
 
