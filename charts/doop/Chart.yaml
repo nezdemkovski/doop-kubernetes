@@ -2,8 +2,8 @@ apiVersion: v2
 name: doop
 description: Community Helm chart for the Doop collaborative design canvas and MCP server
 type: application
-version: 0.1.0
-appVersion: "0.16.0"
+version: 0.1.1
+appVersion: "0.17.0"
 kubeVersion: ">=1.28.0-0"
 home: https://github.com/nezdemkovski/doop-kubernetes
 sources:
@@ -15,4 +15,4 @@ keywords:
   - mcp
 annotations:
   artifacthub.io/license: Apache-2.0
-  io.github.nezdemkovski/upstream-revision: "fa4168de36c9b7b57f3eac0388ca33d4ffa248a6"
+  io.github.nezdemkovski/upstream-revision: "be33cc4aa98dcb3ea6c9cb2158879cc25603c405"
