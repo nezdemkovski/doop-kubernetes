@@ -25,6 +25,21 @@ git -C doop-upstream checkout --detach "$upstream_revision"
 docker buildx build --platform linux/amd64 --load -t doop:local ./doop-upstream
 ```
 
+## Publish an upstream Doop image
+
+GitHub Actions in this repository builds the unmodified upstream Dockerfile for
+`linux/amd64` and publishes it to the public `ghcr.io/nezdemkovski/doop` package.
+The package grants this repository's Actions workflow write access.
+
+After reviewing the upstream release and its migrations, dispatch `image.yml`
+from `main` with the exact upstream version and commit. Use the digest from the
+workflow summary when updating the chart. Retain the published tags and deploy
+by digest. If GHCR accepted the image but the workflow stopped before writing
+the summary, use `docker buildx imagetools inspect ghcr.io/nezdemkovski/doop:<version>`
+to recover the top-level digest. Pull by that digest and verify the image's
+`org.opencontainers.image.revision` and `org.opencontainers.image.version`
+labels against the intended upstream release before pinning it.
+
 ## Publish a chart
 
 1. Bump `version` in [Chart.yaml](charts/doop/Chart.yaml) for chart changes. When updating Doop, set `appVersion` and the upstream revision in `Chart.yaml` and pin the published image digest in `values.yaml`. Review upstream database migrations and changes relevant to existing clients.
