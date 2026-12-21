@@ -2,7 +2,7 @@ apiVersion: v2
 name: doop
 description: Community Helm chart for the Doop collaborative design canvas and MCP server
 type: application
-version: 0.1.2
+version: 0.1.3
 appVersion: "0.19.0"
 kubeVersion: ">=1.28.0-0"
 home: https://github.com/nezdemkovski/doop-kubernetes

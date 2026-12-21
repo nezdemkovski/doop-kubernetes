@@ -173,6 +173,19 @@ spec:
                   key: {{ ternary "SECRET_ACCESS_KEY" .Values.storage.s3.secretKeyKey (eq .Values.storage.type "bundled") | quote }}
             {{- end }}
             {{- end }}
+            {{- if .Values.actors.enabled }}
+            - name: DURABLE_ACTORS_CONTROL_PLANE_URL
+              value: {{ .Values.actors.controlPlaneURL | quote }}
+            - name: DURABLE_ACTORS_PROJECT_ID
+              value: {{ .Values.actors.projectID | quote }}
+            - name: DURABLE_ACTORS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.actors.existingSecret | quote }}
+                  key: DURABLE_ACTORS_API_KEY
+            - name: CANVAS_ACTORS_SIGNUP_CAP
+              value: {{ .Values.actors.signupCap | int | quote }}
+            {{- end }}
             {{- with .Values.doop.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

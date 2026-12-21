@@ -61,6 +61,25 @@
       "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$",
       "maxLength": 63
     },
+    "actors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "controlPlaneURL": {
+          "type": "string",
+          "pattern": "^(https://([A-Za-z0-9.-]+|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?/?)?$"
+        },
+        "projectID": { "type": "string", "pattern": "^[A-Za-z0-9._-]{0,64}$", "not": { "enum": [".", ".."] } },
+        "existingSecret": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$",
+          "maxLength": 253
+        },
+        "signupCap": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+      },
+      "required": ["enabled", "controlPlaneURL", "projectID", "existingSecret", "signupCap"]
+    },
     "doop": {
       "type": "object",
       "additionalProperties": false,
@@ -479,6 +498,7 @@
   },
   "required": [
     "image",
+    "actors",
     "doop",
     "database",
     "storage",

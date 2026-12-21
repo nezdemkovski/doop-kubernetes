@@ -67,6 +67,18 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- if not .Values.doop.existingSecret -}}
   {{- $reserved = append $reserved "SECRETS_ENCRYPTION_KEYS" -}}
 {{- end -}}
+{{- if .Values.actors.enabled -}}
+  {{- $_ := required "actors.controlPlaneURL is required" .Values.actors.controlPlaneURL -}}
+  {{- $_ := required "actors.projectID is required" .Values.actors.projectID -}}
+  {{- $_ := required "actors.existingSecret is required" .Values.actors.existingSecret -}}
+  {{- /* An image digest takes precedence over a custom tag. */ -}}
+  {{- $tag := default .Chart.AppVersion .Values.image.tag -}}
+  {{- $oldRelease := and (regexMatch "^v?[0-9]+[.][0-9]+[.][0-9]+$" $tag) (semverCompare "<0.20.0" $tag) -}}
+  {{- if or $oldRelease (eq .Values.image.digest "sha256:885026f8275f08bb0dde841621367919975311caa29e0bd8d5d936b426b6d662") -}}
+    {{- fail "actors.enabled requires an actor-capable Doop image. Override image.tag and image.digest together" -}}
+  {{- end -}}
+  {{- $reserved = concat $reserved (list "DURABLE_ACTORS_CONTROL_PLANE_URL" "DURABLE_ACTORS_PROJECT_ID" "DURABLE_ACTORS_API_KEY" "DURABLE_ACTORS_SECRET" "DURABLE_ACTORS_INVOKE_API_KEY" "CANVAS_ACTORS_SIGNUP_CAP") -}}
+{{- end -}}
 {{- $names := dict -}}
 {{- range .Values.doop.extraEnv -}}
   {{- if or (has .name $reserved) (hasKey $names .name) -}}

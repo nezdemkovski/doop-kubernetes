@@ -53,3 +53,30 @@ reject 'runtime Secret demo-doop-runtime is missing' --is-upgrade
 reject 'runtime Secret demo-doop-runtime is missing' --set postgresql.persistence.existingClaim=reused
 reject 'bundled PostgreSQL requires major 18' --is-upgrade \
   --set credentials.existingSecret=doop-runtime,postgresql.image.tag=19.0-alpine,postgresql.image.digest=
+
+# A custom tag alone still pulls the chart's pinned 0.19.0 digest.
+actors=(--set actors.enabled=true,actors.controlPlaneURL=https://actors.example.com,actors.projectID=design,actors.existingSecret=doop-actors)
+preview=(--set image.tag=main-2f34f91,image.digest=)
+if grep -Eq 'DURABLE_ACTORS_|CANVAS_ACTORS_' "$render_dir/bundled.yaml"; then
+  echo 'Unexpected actor configuration in the default deployment' >&2
+  exit 1
+fi
+helm template demo "$chart" "${actors[@]}" "${preview[@]}" > "$render_dir/actors.yaml"
+grep -A1 'name: DURABLE_ACTORS_CONTROL_PLANE_URL' "$render_dir/actors.yaml" | grep -Fq 'value: "https://actors.example.com"'
+grep -A1 'name: DURABLE_ACTORS_PROJECT_ID' "$render_dir/actors.yaml" | grep -Fq 'value: "design"'
+grep -A4 'name: DURABLE_ACTORS_API_KEY' "$render_dir/actors.yaml" | grep -Fq 'name: "doop-actors"'
+grep -Fq 'key: DURABLE_ACTORS_API_KEY' "$render_dir/actors.yaml"
+grep -A1 'name: CANVAS_ACTORS_SIGNUP_CAP' "$render_dir/actors.yaml" | grep -Fq 'value: "0"'
+reject 'actor-capable Doop image' "${actors[@]}" --set image.tag=preview,image.digest=sha256:885026f8275f08bb0dde841621367919975311caa29e0bd8d5d936b426b6d662
+reject 'actor-capable Doop image' "${actors[@]}" --set image.digest=,image.tag=0.19.0
+reject 'actors.controlPlaneURL' "${actors[@]}" "${preview[@]}" --set actors.controlPlaneURL=
+reject 'actors.projectID' "${actors[@]}" "${preview[@]}" --set actors.projectID=
+reject 'actors.existingSecret' "${actors[@]}" "${preview[@]}" --set actors.existingSecret=
+reject 'controlPlaneURL' "${actors[@]}" "${preview[@]}" --set actors.controlPlaneURL=https://actors.example.com/path
+reject 'signupCap' "${actors[@]}" "${preview[@]}" --set actors.signupCap=-1
+reject 'duplicate variable: DURABLE_ACTORS_SECRET' "${actors[@]}" "${preview[@]}" \
+  --set 'doop.extraEnv[0].name=DURABLE_ACTORS_SECRET,doop.extraEnv[0].value=wrong'
+helm template demo "$chart" "${actors[@]}" "${preview[@]}" --set actors.signupCap=12 > "$render_dir/signup.yaml"
+grep -A1 'name: CANVAS_ACTORS_SIGNUP_CAP' "$render_dir/signup.yaml" | grep -Fq 'value: "12"'
+helm template demo "$chart" --set 'doop.extraEnv[0].name=CANVAS_ACTORS_SIGNUP_CAP,doop.extraEnv[0].value=custom' > "$render_dir/manual.yaml"
+grep -q 'name: CANVAS_ACTORS_SIGNUP_CAP' "$render_dir/manual.yaml"

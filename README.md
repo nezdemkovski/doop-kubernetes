@@ -55,6 +55,33 @@ For AWS S3, leave `storage.s3.endpoint` empty. For a compatible provider, set th
 
 When moving an existing installation, bring over the database and asset objects together. Switching chart values alone does not copy their contents.
 
+### External canvas actors (preview)
+
+The default Doop 0.19.0 image predates [canvas actors](https://github.com/doop-design/doop/pull/913).
+To try them, build a matching Doop image and deploy its `CanvasActor` to an external Durable Actors runtime.
+Set `image.repository`, `image.tag` and `image.digest` together. The chart installs only the client configuration.
+
+Create a Secret named `doop-actors` in the release namespace with the key `DURABLE_ACTORS_API_KEY`.
+Use the HTTPS origin of the control plane. Browsers also need WebSocket access to the runtime.
+
+```yaml
+actors:
+  enabled: true
+  controlPlaneURL: https://actors.example.com
+  projectID: design
+  existingSecret: doop-actors
+  signupCap: 0
+```
+
+Zero disables automatic enrollment. To try one account, run `bun run flags enable canvas-actors editor@example.com`
+from the matching upstream checkout against the same database. A positive cap counts all enrolled accounts,
+including manual enrollments. Existing canvases stay in place.
+
+Back up the runtime alongside PostgreSQL and assets. Lowering the cap leaves enrolled accounts active.
+Before disconnecting the runtime or rolling back Doop, stop writes and follow the
+[upstream move-back procedure](https://github.com/doop-design/doop/blob/2f34f91c81dbf63f0a1ba8ce8e4c0ceeb34ac89b/README.md#optional-canvas-actors)
+for every affected account. Keep the same runtime and credentials available until migration is verified.
+
 ## Configuration
 
 | Value | Default | Purpose |
