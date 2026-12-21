@@ -87,7 +87,13 @@ grep -q 'name: CANVAS_ACTORS_SIGNUP_CAP' "$render_dir/manual.yaml"
 bundled=(-f examples/actors.yaml "${preview[@]}")
 helm template demo "$chart" "${bundled[@]}" > "$render_dir/runtime.yaml"
 grep -Fq 'value: "http://demo-doop-actors:7100"' "$render_dir/runtime.yaml"
-grep -Fq 'host: "actors.example.com"' "$render_dir/runtime.yaml"
+grep -A1 'name: DURABLE_ACTORS_PUBLIC_URL' "$render_dir/runtime.yaml" | grep -Fq 'value: "https://doop.example.com"'
+grep -A5 'path: /v1/socket' "$render_dir/runtime.yaml" | grep -Fq 'name: demo-doop-actors'
+grep -A1 'path: /v1/socket' "$render_dir/runtime.yaml" | grep -Fq 'pathType: Exact'
+[[ $(grep -c ' - host:' "$render_dir/runtime.yaml") == 1 ]]
+helm template demo "$chart" "${bundled[@]}" --set actors.publicURL=https://actors.example.com,actors.ingress.tlsSecretName=actors-tls > "$render_dir/split.yaml"
+grep -A3 'host: "actors.example.com"' "$render_dir/split.yaml" | grep -Fq 'path: /v1/socket'
+grep -Fq 'secretName: "actors-tls"' "$render_dir/split.yaml"
 grep -Fq 'claimName: demo-doop-actors-data' "$render_dir/runtime.yaml"
 grep -Fq 'name: DURABLE_ACTORS_SECRET' "$render_dir/runtime.yaml"
 helm template demo "$chart" "${bundled[@]}" --set actors.enabled=false > "$render_dir/off.yaml"
@@ -100,7 +106,7 @@ helm template demo "$chart" "${bundled[@]}" --set actors.persistence.existingCla
 grep -q 'claimName: shared-actors' "$render_dir/reuse.yaml"
 reject 'runtime Secret demo-doop-runtime is missing' "${bundled[@]}" \
   --set actors.persistence.existingClaim=shared-actors,actors.existingSecret=keys,database.mode=external,database.existingSecret=db,storage.type=s3
-reject 'actors.publicURL is required' "${bundled[@]}" --set actors.publicURL=
-reject 'a separate origin' "${bundled[@]}" --set actors.publicURL=https://doop.example.com
+reject 'shared actor Ingress' "${bundled[@]}" --set actors.ingress.tlsSecretName=extra
+reject 'reachable by Doop' "${bundled[@]}" --set actors.publicURL=http://localhost:7100
 reject 'only for external' "${bundled[@]}" --set actors.controlPlaneURL=https://other.example.com
 reject 'nameOverride conflicts' "${bundled[@]}" --set nameOverride=doop-actors

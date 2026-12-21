@@ -73,7 +73,7 @@ spec:
             - name: DURABLE_ACTORS_PROJECT_ID
               value: {{ default "default" $actors.projectID | quote }}
             - name: DURABLE_ACTORS_PUBLIC_URL
-              value: {{ $actors.publicURL | quote }}
+              value: {{ default .Values.doop.publicURL $actors.publicURL | quote }}
             - name: DURABLE_ACTORS_SECRET
               valueFrom:
                 secretKeyRef:

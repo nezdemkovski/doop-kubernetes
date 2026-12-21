@@ -5,16 +5,27 @@ context=${1:?Pass a disposable kind context}
 kube=(kubectl --context "$context" -n actors-test)
 "${kube[@]}" create namespace actors-test
 "${kube[@]}" label namespace actors-test pod-security.kubernetes.io/enforce=restricted
+# Exercise the chart Ingress through a single origin resolvable inside kind.
+helm install traefik traefik --repo https://traefik.github.io/charts --version 43.3.1 \
+  --kube-context "$context" -n actors-test --wait --skip-crds \
+  --set service.spec.type=ClusterIP,providers.kubernetesCRD.enabled=false,providers.kubernetesGateway.enabled=false
 release=(doop charts/doop --kube-context "$context" -n actors-test --wait --timeout 7m
   --set image.repository=doop-app,image.tag=preview,image.digest=
   --set actors.enabled=true,actors.mode=bundled,actors.image.repository=doop-actor
-  --set actors.publicURL=http://doop-actors:7100,actors.signupCap=1
+  --set doop.publicURL=http://traefik.actors-test.svc.cluster.local,actors.signupCap=1
+  --set ingress.enabled=true,ingress.className=traefik
   --set storage.type=local,persistence.enabled=true)
 helm install "${release[@]}"
 check() {
   "${kube[@]}" exec -i deploy/doop -c doop -- node --input-type=module - "$@" <<'JS'
 import assert from 'node:assert/strict'
-const origin = 'http://localhost:4400'
+const origin = process.env.BETTER_AUTH_URL
+// Allow the Ingress controller to discover the replacement app endpoint.
+for (let attempt = 0; attempt < 30; attempt++) {
+  const health = await fetch(origin + '/healthz', { signal: AbortSignal.timeout(2000) }).catch(() => null)
+  if (health?.ok && (await health.json()).ok) break
+  await new Promise(resolve => setTimeout(resolve, 1000))
+}
 const id = process.argv[2]
 let cookie = ''
 async function request(path, data) {
@@ -34,7 +45,10 @@ const path = '/api/canvases/' + canvas.id
 const frame = id ? canvas.frames[0] : await request(path + '/frames', { name: 'Hero', html: '<p>Durable</p>' })
 assert.match(frame.html, /Durable/)
 const ticket = await request(path + '/actor?frameId=' + frame.id)
-assert.equal(new URL(ticket.websocketUrl).origin, 'ws://doop-actors:7100')
+const url = new URL(ticket.websocketUrl)
+assert.equal(url.origin, origin.replace(/^http/, 'ws'))
+assert.equal(url.pathname, '/v1/socket')
+assert.ok(url.searchParams.has('key'))
 const socket = new WebSocket(ticket.websocketUrl)
 const message = await new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(Error('Actor socket timed out')), 15000)

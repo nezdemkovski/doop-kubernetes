@@ -7,10 +7,6 @@ ingress:
 actors:
   enabled: true
   mode: bundled
-  publicURL: https://actors.example.com
-  ingress:
-    enabled: true
-    tlsSecretName: actors-tls
   persistence:
     size: 10Gi
     retain: true

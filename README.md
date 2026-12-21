@@ -71,10 +71,22 @@ helm install demo charts/doop -f examples/actors.yaml \
 ```
 
 For a registry install, set repository, tag and digest for both `image` and `actors.image`.
-Replace the example hosts and TLS Secrets in [actors.yaml](examples/actors.yaml).
-The app contacts the runtime over ClusterIP on port 7100. **Both Doop and browsers** must reach
-`actors.publicURL` over WebSockets. Use HTTPS and a distinct hostname. Set `actors.ingress.enabled`
-to add that host to the app Ingress or route it separately to the `<fullname>-actors` Service.
+Replace the example hostname and TLS Secret in [actors.yaml](examples/actors.yaml).
+Bundled actors use `doop.publicURL` by default. With the app Ingress enabled, the same hostname
+and certificate serve both WebSockets. Doop calls the runtime internally over ClusterIP on port 7100.
+
+| Public path | Backend |
+| --- | --- |
+| `/v1/socket` (exact) | `<fullname>-actors:7100` |
+| Everything else, including `/ws` | Doop app Service |
+
+Both browsers and the Doop pod need access to the public WebSocket URL. With a tunnel or your
+own reverse proxy, put the exact socket rule before the app catch-all. Preserve the upgrade and
+query string, keep ticket keys out of access logs and allow the proxy to reach port 7100.
+Keep the runtime's management API private. Port-forwarding only the app Service bypasses this route.
+
+To use another host, set `actors.publicURL` to its HTTPS origin and optionally set
+`actors.ingress.tlsSecretName`. To manage the socket route separately, set `actors.ingress.enabled: false`.
 
 | Settings | What Helm runs |
 | --- | --- |

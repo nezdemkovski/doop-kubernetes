@@ -78,18 +78,22 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
     {{- if .Values.actors.controlPlaneURL -}}
       {{- fail "actors.controlPlaneURL is only for external runtimes" -}}
     {{- end -}}
-    {{- $_ := required "actors.publicURL is required for bundled actors" .Values.actors.publicURL -}}
-    {{- $public := urlParse .Values.actors.publicURL -}}
-    {{- if or (eq .Values.actors.publicURL .Values.doop.publicURL) (eq $public.hostname "localhost") (eq $public.hostname "127.0.0.1") -}}
-      {{- fail "actors.publicURL needs a separate origin reachable by Doop and browsers" -}}
+    {{- $url := default .Values.doop.publicURL .Values.actors.publicURL -}}
+    {{- $public := urlParse $url -}}
+    {{- if has $public.hostname (list "localhost" "127.0.0.1" "::1") -}}
+      {{- fail "bundled actors require a public URL reachable by Doop and browsers" -}}
     {{- end -}}
-    {{- if .Values.actors.ingress.enabled -}}
-      {{- if or (not .Values.ingress.enabled) (eq $public.hostname $origin.hostname) (ne $public.scheme "https") -}}
-        {{- fail "actors.ingress requires ingress.enabled and a distinct HTTPS hostname" -}}
-      {{- end -}}
-    {{- end -}}
-    {{- if and (hasPrefix "https://" .Values.doop.publicURL) (not (hasPrefix "https://" .Values.actors.publicURL)) -}}
+    {{- if and (eq $origin.scheme "https") (ne $public.scheme "https") -}}
       {{- fail "actors.publicURL must use HTTPS with an HTTPS app" -}}
+    {{- end -}}
+    {{- if and .Values.ingress.enabled .Values.actors.ingress.enabled -}}
+      {{- if eq $public.hostname $origin.hostname -}}
+        {{- if or (ne $url .Values.doop.publicURL) .Values.actors.ingress.tlsSecretName -}}
+          {{- fail "shared actor Ingress uses doop.publicURL and ingress.tlsSecretName" -}}
+        {{- end -}}
+      {{- else if ne $public.scheme "https" -}}
+        {{- fail "a separate actors Ingress host requires HTTPS" -}}
+      {{- end -}}
     {{- end -}}
   {{- else -}}
     {{- $_ := required "actors.controlPlaneURL is required" .Values.actors.controlPlaneURL -}}
