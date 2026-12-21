@@ -84,7 +84,7 @@ to add that host to the app Ingress or route it separately to the `<fullname>-ac
 
 Bundled mode uses the [single-machine runtime](https://github.com/TerseAI/durable-actors/blob/v0.26.2/docs/self-hosting-one-machine.md).
 Run only trusted actor code. Actors share one container and do not provide high availability.
-On a fresh install Helm creates a separate retained Secret. For upgrades enabling actors for the first time,
+On a fresh install Helm adds the actor key to the retained runtime Secret. For upgrades enabling actors for the first time,
 GitOps rendering or a reused claim, supply `actors.existingSecret` with a random `DURABLE_ACTORS_API_KEY`.
 Use `actors.persistence.existingClaim` to bring your own volume.
 

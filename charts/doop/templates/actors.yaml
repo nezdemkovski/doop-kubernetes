@@ -5,29 +5,6 @@
 {{- $storage := dict "root" . "name" $name "persistence" $actors.persistence -}}
 {{- $image := deepCopy $actors.image -}}
 {{- $_ := set $image "tag" (coalesce $image.tag .Values.image.tag .Chart.AppVersion) -}}
-{{- if not $actors.existingSecret }}
-{{- $previous := lookup "v1" "Secret" .Release.Namespace $name -}}
-{{- $key := "" -}}
-{{- if $previous -}}
-  {{- $key = required "restore DURABLE_ACTORS_API_KEY in the actors Secret" (get ($previous.data | default dict) "DURABLE_ACTORS_API_KEY") -}}
-{{- else if or .Release.IsUpgrade $actors.persistence.existingClaim (lookup "v1" "PersistentVolumeClaim" .Release.Namespace (include "doop.backendClaimName" $storage)) -}}
-  {{- fail "restore the actors Secret or set actors.existingSecret before upgrading or reusing storage" -}}
-{{- else -}}
-  {{- $key = randAlphaNum 48 | b64enc -}}
-{{- end }}
-apiVersion: v1
-kind: Secret
-metadata:
-  name: {{ $name }}
-  labels:
-    {{- include "doop.labels" . | nindent 4 }}
-  annotations:
-    helm.sh/resource-policy: keep
-type: Opaque
-data:
-  DURABLE_ACTORS_API_KEY: {{ $key | quote }}
----
-{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -100,7 +77,7 @@ spec:
             - name: DURABLE_ACTORS_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ default $name $actors.existingSecret | quote }}
+                  name: {{ default (include "doop.runtimeSecret" .) $actors.existingSecret | quote }}
                   key: DURABLE_ACTORS_API_KEY
           startupProbe:
             httpGet:

@@ -96,9 +96,11 @@ if grep -Eq 'demo-doop-actors|actors.example.com|DURABLE_ACTORS_' "$render_dir/o
   echo 'Bundled runtime leaked into disabled or external mode' >&2
   exit 1
 fi
-helm template demo "$chart" "${bundled[@]}" --set actors.persistence.existingClaim=shared-actors,actors.existingSecret=keys > "$render_dir/reuse.yaml"
+helm template demo "$chart" "${bundled[@]}" --set actors.persistence.existingClaim=shared-actors,actors.existingSecret=keys,credentials.existingSecret=runtime > "$render_dir/reuse.yaml"
 grep -q 'claimName: shared-actors' "$render_dir/reuse.yaml"
-reject 'restore the actors Secret' "${bundled[@]}" --set actors.persistence.existingClaim=shared-actors
+reject 'runtime Secret demo-doop-runtime is missing' "${bundled[@]}" \
+  --set actors.persistence.existingClaim=shared-actors,actors.existingSecret=keys,database.mode=external,database.existingSecret=db,storage.type=s3
 reject 'actors.publicURL is required' "${bundled[@]}" --set actors.publicURL=
 reject 'a separate origin' "${bundled[@]}" --set actors.publicURL=https://doop.example.com
 reject 'only for external' "${bundled[@]}" --set actors.controlPlaneURL=https://other.example.com
+reject 'nameOverride conflicts' "${bundled[@]}" --set nameOverride=doop-actors

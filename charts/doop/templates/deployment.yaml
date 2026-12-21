@@ -192,7 +192,7 @@ spec:
             - name: DURABLE_ACTORS_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ default (include "doop.actorsName" .) .Values.actors.existingSecret | quote }}
+                  name: {{ default $runtimeSecret .Values.actors.existingSecret | quote }}
                   key: DURABLE_ACTORS_API_KEY
             - name: CANVAS_ACTORS_SIGNUP_CAP
               value: {{ .Values.actors.signupCap | int | quote }}

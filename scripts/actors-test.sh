@@ -48,7 +48,7 @@ JS
 canvas=$(check)
 [[ -n "$canvas" ]]
 key_hash() {
-  "${kube[@]}" get secret doop-actors -o jsonpath='{.data.DURABLE_ACTORS_API_KEY}' | shasum -a 256
+  "${kube[@]}" get secret doop-runtime -o jsonpath='{.data.DURABLE_ACTORS_API_KEY}' | shasum -a 256
 }
 before=$(key_hash)
 helm upgrade "${release[@]}"
@@ -58,3 +58,11 @@ helm upgrade "${release[@]}"
 "${kube[@]}" rollout restart deploy/doop
 "${kube[@]}" rollout status deploy/doop --timeout=5m
 [[ $(check "$canvas") == "$canvas" ]]
+
+retained() {
+  "${kube[@]}" get pvc/doop-actors-data secret/doop-runtime -o jsonpath='{range .items[*]}{.metadata.uid}{"\n"}{end}'
+}
+uids=$(retained)
+[[ -n "$uids" ]]
+helm uninstall doop --kube-context "$context" -n actors-test --wait
+[[ $(retained) == "$uids" ]]

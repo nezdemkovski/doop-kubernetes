@@ -29,8 +29,8 @@ The kind smoke test performs this recovery in a fresh namespace from an encrypte
 ## Bundled canvas actors
 
 The database and bucket backups alone cannot recover actor canvases. Stop the application first,
-then stop the actor deployment and snapshot its entire PVC alongside the database, assets and both
-Secrets. Store a copy off the node. Restore the same project ID, runtime image, volume and key
+then stop the actor deployment and snapshot its entire PVC alongside the database, assets and the
+runtime Secret (plus any external Secrets). Store a copy off the node. Restore the same project ID, runtime image, volume and key
 before starting Doop. Verify a known actor frame and a WebSocket edit on an isolated restore.
 
 Disabling actors removes the workload. Helm keeps the generated Secret and, with the default

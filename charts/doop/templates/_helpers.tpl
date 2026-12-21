@@ -69,6 +69,12 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 {{- if (.Values.actors | default dict).enabled -}}
   {{- if include "doop.bundleActors" . -}}
+    {{- if and .Values.doop.existingSecret (eq .Values.database.mode "external") (ne .Values.storage.type "bundled") (not (or .Values.credentials.existingSecret .Values.actors.existingSecret)) -}}
+      {{- fail "set actors.existingSecret or credentials.existingSecret when using external credentials" -}}
+    {{- end -}}
+    {{- if eq (include "doop.name" .) "doop-actors" -}}
+      {{- fail "nameOverride conflicts with bundled actor selectors" -}}
+    {{- end -}}
     {{- if .Values.actors.controlPlaneURL -}}
       {{- fail "actors.controlPlaneURL is only for external runtimes" -}}
     {{- end -}}
@@ -193,6 +199,9 @@ app.kubernetes.io/instance: {{ .root.Release.Name }}
 
 {{- define "doop.hasPersistentData" -}}
 {{- $claims := list -}}
+{{- if include "doop.bundleActors" . -}}
+  {{- $claims = append $claims (include "doop.backendClaimName" (dict "name" (include "doop.actorsName" .) "persistence" .Values.actors.persistence)) -}}
+{{- end -}}
 {{- if eq .Values.database.mode "bundled" -}}
   {{- $claims = append $claims (include "doop.backendClaimName" (dict "name" (include "doop.postgresName" .) "persistence" .Values.postgresql.persistence)) -}}
 {{- end -}}
@@ -203,6 +212,7 @@ app.kubernetes.io/instance: {{ .root.Release.Name }}
   {{- $claims = append $claims (include "doop.claimName" .) -}}
 {{- end -}}
 {{- if or
+  (and (include "doop.bundleActors" .) .Values.actors.persistence.existingClaim)
   (and (eq .Values.database.mode "bundled") .Values.postgresql.persistence.existingClaim)
   (and (eq .Values.storage.type "bundled") .Values.rustfs.persistence.existingClaim)
   (and .Values.persistence.enabled .Values.persistence.existingClaim)

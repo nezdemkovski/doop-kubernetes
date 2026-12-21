@@ -103,4 +103,4 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           DIGEST: ${{ steps.image.outputs.digest }}
-        run: printf '\x60ghcr.io/nezdemkovski/doop:%s@%s\x60\n' "$VERSION" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+        run: printf '\x60ghcr.io/nezdemkovski/%s:%s@%s\x60\n' "$COMPONENT" "$VERSION" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
