@@ -68,9 +68,19 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   {{- $reserved = append $reserved "SECRETS_ENCRYPTION_KEYS" -}}
 {{- end -}}
 {{- if (.Values.actors | default dict).enabled -}}
-  {{- $_ := required "actors.controlPlaneURL is required" .Values.actors.controlPlaneURL -}}
-  {{- $_ := required "actors.projectID is required" .Values.actors.projectID -}}
-  {{- $_ := required "actors.existingSecret is required" .Values.actors.existingSecret -}}
+  {{- if include "doop.bundleActors" . -}}
+    {{- if .Values.actors.controlPlaneURL -}}
+      {{- fail "actors.controlPlaneURL is only for external runtimes" -}}
+    {{- end -}}
+    {{- $_ := required "actors.publicURL is required for bundled actors" .Values.actors.publicURL -}}
+    {{- if and (hasPrefix "https://" .Values.doop.publicURL) (not (hasPrefix "https://" .Values.actors.publicURL)) -}}
+      {{- fail "actors.publicURL must use HTTPS with an HTTPS app" -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $_ := required "actors.controlPlaneURL is required" .Values.actors.controlPlaneURL -}}
+    {{- $_ := required "actors.projectID is required" .Values.actors.projectID -}}
+    {{- $_ := required "actors.existingSecret is required" .Values.actors.existingSecret -}}
+  {{- end -}}
   {{- /* An image digest takes precedence over a custom tag. */ -}}
   {{- $tag := default .Chart.AppVersion .Values.image.tag -}}
   {{- $oldRelease := and (regexMatch "^v?[0-9]+[.][0-9]+[.][0-9]+$" $tag) (semverCompare "<0.20.0" $tag) -}}
@@ -94,6 +104,24 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 
 {{- define "doop.rustfsName" -}}
 {{- printf "%s-rustfs" (include "doop.fullname" . | trunc 56 | trimSuffix "-") -}}
+{{- end -}}
+
+{{- define "doop.bundleActors" -}}
+{{- with .Values.actors -}}
+  {{- if and .enabled (eq .mode "bundled") -}}true{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "doop.actorsName" -}}
+{{- printf "%s-actors" (include "doop.fullname" . | trunc 56 | trimSuffix "-") -}}
+{{- end -}}
+
+{{- define "doop.actorsURL" -}}
+{{- if include "doop.bundleActors" . -}}
+  {{- printf "http://%s:7100" (include "doop.actorsName" .) -}}
+{{- else -}}
+  {{- .Values.actors.controlPlaneURL -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "doop.runtimeSecret" -}}

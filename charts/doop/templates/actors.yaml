@@ -1,0 +1,132 @@
+{{- if include "doop.bundleActors" . }}
+{{- $actors := .Values.actors -}}
+{{- $name := include "doop.actorsName" . -}}
+{{- $selector := include "doop.backendLabels" (dict "root" . "component" "doop-actors") -}}
+{{- $storage := dict "root" . "name" $name "persistence" $actors.persistence -}}
+{{- $image := deepCopy $actors.image -}}
+{{- $_ := set $image "tag" (coalesce $image.tag .Values.image.tag .Chart.AppVersion) -}}
+{{- if not $actors.existingSecret }}
+{{- $previous := lookup "v1" "Secret" .Release.Namespace $name -}}
+{{- $key := "" -}}
+{{- if $previous -}}
+  {{- $key = required "restore DURABLE_ACTORS_API_KEY in the actors Secret" (get ($previous.data | default dict) "DURABLE_ACTORS_API_KEY") -}}
+{{- else if or .Release.IsUpgrade $actors.persistence.existingClaim (lookup "v1" "PersistentVolumeClaim" .Release.Namespace (include "doop.backendClaimName" $storage)) -}}
+  {{- fail "restore the actors Secret or set actors.existingSecret before upgrading or reusing storage" -}}
+{{- else -}}
+  {{- $key = randAlphaNum 48 | b64enc -}}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "doop.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  DURABLE_ACTORS_API_KEY: {{ $key | quote }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "doop.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- $selector | nindent 4 }}
+  ports:
+    - name: http
+      port: 7100
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "doop.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- $selector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- $selector | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: actors
+          image: {{ include "doop.backendImage" $image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "doop.restrictedContainer" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 7100
+          env:
+            - name: DURABLE_ACTORS_PROJECT_ID
+              value: {{ default "default" $actors.projectID | quote }}
+            - name: DURABLE_ACTORS_PUBLIC_URL
+              value: {{ $actors.publicURL | quote }}
+            - name: DURABLE_ACTORS_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default $name $actors.existingSecret | quote }}
+                  key: DURABLE_ACTORS_API_KEY
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 3
+            failureThreshold: 80
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            {{- toYaml $actors.resources | nindent 12 }}
+          volumeMounts:
+            - name: state
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ include "doop.backendClaimName" $storage }}
+        - name: tmp
+          emptyDir: {}
+{{- if not $actors.persistence.existingClaim }}
+---
+{{- include "doop.backendClaim" $storage | nindent 0 }}
+{{- end }}
+{{- end }}

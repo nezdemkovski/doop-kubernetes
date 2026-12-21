@@ -17,10 +17,25 @@ doop:
   # Kubernetes EnvVar entries. Use valueFrom for SMTP, SSO and other secrets.
   extraEnv: []
 
-# External runtime with Doop's CanvasActor deployed. Requires an actor-capable image.
+# Requires an actor-capable Doop image. An external runtime must already serve CanvasActor.
 actors:
   enabled: false
-  controlPlaneURL: ""
+  mode: external # bundled or external
+  controlPlaneURL: "" # External only
+  publicURL: "" # Bundled WebSocket origin, e.g. https://actors.example.com
+  image:
+    repository: ghcr.io/nezdemkovski/doop-actors
+    tag: "" # Defaults to the Doop image tag
+    digest: ""
+  persistence:
+    existingClaim: ""
+    storageClass: ""
+    size: 10Gi
+    retain: true
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
   projectID: ""
   existingSecret: "" # Key DURABLE_ACTORS_API_KEY
   signupCap: 0 # No automatic enrollment
