@@ -38,8 +38,19 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if or (eq .Values.database.mode "bundled") (eq .Values.storage.type "bundled") }}
+      {{- if or (eq .Values.database.mode "bundled") (eq .Values.storage.type "bundled") (include "doop.bundleActors" .) }}
       initContainers:
+        {{- if include "doop.bundleActors" . }}
+        - name: actors-ready
+          image: {{ include "doop.image" . | quote }}
+          securityContext:
+            {{- include "doop.restrictedContainer" . | nindent 12 }}
+          command: ["node", "-e"]
+          args:
+            - |
+              fetch('{{ include "doop.actorsURL" . }}/healthz', {signal: AbortSignal.timeout(5000)})
+                .then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))
+        {{- end }}
         {{- if eq .Values.database.mode "bundled" }}
         - name: postgres-ready
           image: {{ include "doop.backendImage" .Values.postgresql.image | quote }}
@@ -172,6 +183,19 @@ spec:
                   name: {{ $s3Secret | quote }}
                   key: {{ ternary "SECRET_ACCESS_KEY" .Values.storage.s3.secretKeyKey (eq .Values.storage.type "bundled") | quote }}
             {{- end }}
+            {{- end }}
+            {{- if (.Values.actors | default dict).enabled }}
+            - name: DURABLE_ACTORS_CONTROL_PLANE_URL
+              value: {{ include "doop.actorsURL" . | quote }}
+            - name: DURABLE_ACTORS_PROJECT_ID
+              value: {{ default "default" .Values.actors.projectID | quote }}
+            - name: DURABLE_ACTORS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ default $runtimeSecret .Values.actors.existingSecret | quote }}
+                  key: DURABLE_ACTORS_API_KEY
+            - name: CANVAS_ACTORS_SIGNUP_CAP
+              value: {{ .Values.actors.signupCap | int | quote }}
             {{- end }}
             {{- with .Values.doop.extraEnv }}
             {{- toYaml . | nindent 12 }}

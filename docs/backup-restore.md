@@ -26,6 +26,18 @@ The example writes into an operator-provided private directory. Use restrictive 
 
 The kind smoke test performs this recovery in a fresh namespace from an encrypted archive, compares the Secret data, reads an existing canvas and object, and decrypts a fixture with the restored key. It uses synthetic data and intentionally removes the source test Secret to exercise the guard.
 
+## Bundled canvas actors
+
+The database and bucket backups alone cannot recover actor canvases. Stop the application first,
+then stop the actor deployment and snapshot its entire PVC alongside the database, assets and the
+runtime Secret (plus any external Secrets). Store a copy off the node. Restore the same project ID, runtime image, volume and key
+before starting Doop. Verify a known actor frame and a WebSocket edit on an isolated restore.
+
+Disabling actors removes the workload. Helm keeps the generated Secret and, with the default
+`actors.persistence.retain: true`, the PVC. To stop enrollment use `signupCap: 0` and disable the
+account flags. Before disabling the runtime, [move actor data back](../README.md#canvas-actors-preview)
+or keep the original runtime available to the app in external mode.
+
 ## Upgrade boundaries
 
 For an app upgrade, rehearse the target Doop version against an isolated restore before changing the live release. Doop applies migrations on startup. If an incompatible migration has run, recovery requires a matching database backup as well as the previous application image.

@@ -55,6 +55,63 @@ For AWS S3, leave `storage.s3.endpoint` empty. For a compatible provider, set th
 
 When moving an existing installation, bring over the database and asset objects together. Switching chart values alone does not copy their contents.
 
+### Canvas actors (preview)
+
+Actors are off by default. The pinned Doop 0.19.0 predates [canvas actors](https://github.com/doop-design/doop/pull/913).
+Build both images from the same upstream revision before trying bundled mode. CI tests this pair on a disposable kind cluster.
+
+```bash
+git clone https://github.com/doop-design/doop.git upstream
+git -C upstream checkout --detach 2f34f91c81dbf63f0a1ba8ce8e4c0ceeb34ac89b
+docker build -t doop-app:preview upstream
+docker build -t doop-actor:preview -f Dockerfile.actors upstream
+kind load docker-image doop-app:preview doop-actor:preview
+helm install demo charts/doop -f examples/actors.yaml \
+  --set image.repository=doop-app,image.tag=preview,image.digest=,actors.image.repository=doop-actor
+```
+
+For a registry install, set repository, tag and digest for both `image` and `actors.image`.
+Replace the example hostname and TLS Secret in [actors.yaml](examples/actors.yaml).
+Bundled actors use `doop.publicURL` by default. With the app Ingress enabled, the same hostname
+and certificate serve both WebSockets. Doop calls the runtime internally over ClusterIP on port 7100.
+
+| Public path | Backend |
+| --- | --- |
+| `/v1/socket` (exact) | `<fullname>-actors:7100` |
+| Everything else, including `/ws` | Doop app Service |
+
+Both browsers and the Doop pod need access to the public WebSocket URL. With a tunnel or your
+own reverse proxy, put the exact socket rule before the app catch-all. Preserve the upgrade and
+query string, keep ticket keys out of access logs and allow the proxy to reach port 7100.
+Keep the runtime's management API private. Port-forwarding only the app Service bypasses this route.
+
+To use another host, set `actors.publicURL` to its HTTPS origin and optionally set
+`actors.ingress.tlsSecretName`. To manage the socket route separately, set `actors.ingress.enabled: false`.
+
+| Settings | What Helm runs |
+| --- | --- |
+| `actors.enabled: false` | No actor workload, Service or actor environment variables |
+| `enabled: true`, `mode: bundled` | One Recreate deployment with a dedicated SQLite volume, shared key and project ID (default `default`) |
+| `enabled: true`, `mode: external` | A connection to an existing runtime running the matching CanvasActor |
+
+Bundled mode uses the [single-machine runtime](https://github.com/TerseAI/durable-actors/blob/v0.26.2/docs/self-hosting-one-machine.md).
+Run only trusted actor code. Actors share one container and do not provide high availability.
+On a fresh install Helm adds the actor key to the retained runtime Secret. For upgrades enabling actors for the first time,
+GitOps rendering or a reused claim, supply `actors.existingSecret` with a random `DURABLE_ACTORS_API_KEY`.
+Use `actors.persistence.existingClaim` to bring your own volume.
+
+External mode requires `actors.controlPlaneURL` (HTTPS), `actors.projectID` and `actors.existingSecret`
+with the same key name. It creates no runtime resources.
+
+`actors.signupCap: 0` disables automatic enrollment. To try one account, run `bun run flags enable canvas-actors editor@example.com`
+from the matching upstream checkout against the same database. A positive cap counts all enrolled accounts,
+including manual enrollments. Existing canvases stay in place.
+
+Back up the runtime alongside PostgreSQL and assets. Lowering the cap leaves enrolled accounts active.
+Before disconnecting the runtime or rolling back Doop, stop writes and follow the
+[upstream move-back procedure](https://github.com/doop-design/doop/blob/2f34f91c81dbf63f0a1ba8ce8e4c0ceeb34ac89b/README.md#optional-canvas-actors)
+for every affected account. Keep the same runtime and credentials available until migration is verified.
+
 ## Configuration
 
 | Value | Default | Purpose |

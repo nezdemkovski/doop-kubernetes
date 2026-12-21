@@ -3,6 +3,11 @@ name: Publish Doop image
 on:
   workflow_dispatch:
     inputs:
+      component:
+        description: Image to publish from the verified upstream tag
+        type: choice
+        options: [doop, doop-actors]
+        default: doop
       version:
         description: Upstream Doop version without the v prefix
         required: true
@@ -24,6 +29,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      COMPONENT: ${{ inputs.component == 'doop-actors' && 'doop-actors' || 'doop' }}
     permissions:
       contents: read
       packages: write
@@ -42,7 +49,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          package=user/packages/container/doop
+          package="user/packages/container/$COMPONENT"
           if response=$(gh api --include "$package"); then
             tags=$(gh api --paginate "$package/versions?per_page=100" --jq '.[].metadata.container.tags[]')
             if grep -Fqx -- "$VERSION" <<< "$tags"; then
@@ -53,16 +60,24 @@ jobs:
             echo "::error::Could not check the Doop package before publishing"
             exit 1
           fi
+      - name: Check out actor Dockerfile
+        if: inputs.component == 'doop-actors'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: Dockerfile.actors
+          sparse-checkout-cone-mode: false
       - name: Check out upstream release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: upstream
           repository: doop-design/doop
           ref: refs/tags/v${{ inputs.version }}
           persist-credentials: false
       - name: Verify the upstream revision
         env:
           REVISION: ${{ inputs.revision }}
-        run: test "$(git rev-parse HEAD)" = "$REVISION"
+        run: test "$(git -C upstream rev-parse HEAD)" = "$REVISION"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -73,10 +88,11 @@ jobs:
         id: image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: ./upstream
+          file: ${{ inputs.component == 'doop-actors' && './Dockerfile.actors' || './upstream/Dockerfile' }}
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/nezdemkovski/doop:${{ inputs.version }}
+          tags: ghcr.io/nezdemkovski/${{ env.COMPONENT }}:${{ inputs.version }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.url=https://github.com/doop-design/doop
@@ -87,4 +103,4 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           DIGEST: ${{ steps.image.outputs.digest }}
-        run: printf '\x60ghcr.io/nezdemkovski/doop:%s@%s\x60\n' "$VERSION" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+        run: printf '\x60ghcr.io/nezdemkovski/%s:%s@%s\x60\n' "$COMPONENT" "$VERSION" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
