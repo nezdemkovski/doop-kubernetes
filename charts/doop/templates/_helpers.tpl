@@ -67,7 +67,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- if not .Values.doop.existingSecret -}}
   {{- $reserved = append $reserved "SECRETS_ENCRYPTION_KEYS" -}}
 {{- end -}}
-{{- if .Values.actors.enabled -}}
+{{- if (.Values.actors | default dict).enabled -}}
   {{- $_ := required "actors.controlPlaneURL is required" .Values.actors.controlPlaneURL -}}
   {{- $_ := required "actors.projectID is required" .Values.actors.projectID -}}
   {{- $_ := required "actors.existingSecret is required" .Values.actors.existingSecret -}}

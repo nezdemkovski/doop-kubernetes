@@ -498,7 +498,6 @@
   },
   "required": [
     "image",
-    "actors",
     "doop",
     "database",
     "storage",

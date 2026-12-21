@@ -173,7 +173,7 @@ spec:
                   key: {{ ternary "SECRET_ACCESS_KEY" .Values.storage.s3.secretKeyKey (eq .Values.storage.type "bundled") | quote }}
             {{- end }}
             {{- end }}
-            {{- if .Values.actors.enabled }}
+            {{- if (.Values.actors | default dict).enabled }}
             - name: DURABLE_ACTORS_CONTROL_PLANE_URL
               value: {{ .Values.actors.controlPlaneURL | quote }}
             - name: DURABLE_ACTORS_PROJECT_ID
