@@ -67,7 +67,16 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "mode": { "type": "string", "enum": ["external", "bundled"] },
-        "publicURL": { "type": "string", "pattern": "^(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?|http://localhost:7100)?$" },
+        "publicURL": { "type": "string", "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?)?$" },
+        "ingress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "tlsSecretName": { "type": "string" }
+          },
+          "required": ["enabled", "tlsSecretName"]
+        },
         "image": { "$ref": "#/properties/postgresql/properties/image" },
         "persistence": { "$ref": "#/properties/postgresql/properties/persistence" },
         "resources": { "type": "object" },

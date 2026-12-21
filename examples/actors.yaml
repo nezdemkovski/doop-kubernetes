@@ -1,0 +1,17 @@
+# Overlay on values with matching actor-capable application and runtime images.
+doop:
+  publicURL: https://doop.example.com
+ingress:
+  enabled: true
+  tlsSecretName: doop-tls
+actors:
+  enabled: true
+  mode: bundled
+  publicURL: https://actors.example.com
+  ingress:
+    enabled: true
+    tlsSecretName: actors-tls
+  persistence:
+    size: 10Gi
+    retain: true
+  signupCap: 0

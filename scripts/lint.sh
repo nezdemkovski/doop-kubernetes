@@ -83,3 +83,22 @@ helm template demo "$chart" "${actors[@]}" "${preview[@]}" --set actors.signupCa
 grep -A1 'name: CANVAS_ACTORS_SIGNUP_CAP' "$render_dir/signup.yaml" | grep -Fq 'value: "12"'
 helm template demo "$chart" --set 'doop.extraEnv[0].name=CANVAS_ACTORS_SIGNUP_CAP,doop.extraEnv[0].value=custom' > "$render_dir/manual.yaml"
 grep -q 'name: CANVAS_ACTORS_SIGNUP_CAP' "$render_dir/manual.yaml"
+
+bundled=(-f examples/actors.yaml "${preview[@]}")
+helm template demo "$chart" "${bundled[@]}" > "$render_dir/runtime.yaml"
+grep -Fq 'value: "http://demo-doop-actors:7100"' "$render_dir/runtime.yaml"
+grep -Fq 'host: "actors.example.com"' "$render_dir/runtime.yaml"
+grep -Fq 'claimName: demo-doop-actors-data' "$render_dir/runtime.yaml"
+grep -Fq 'name: DURABLE_ACTORS_SECRET' "$render_dir/runtime.yaml"
+helm template demo "$chart" "${bundled[@]}" --set actors.enabled=false > "$render_dir/off.yaml"
+if grep -Eq 'demo-doop-actors|actors.example.com|DURABLE_ACTORS_' "$render_dir/off.yaml" ||
+   grep -q 'templates/actors.yaml' "$render_dir/actors.yaml"; then
+  echo 'Bundled runtime leaked into disabled or external mode' >&2
+  exit 1
+fi
+helm template demo "$chart" "${bundled[@]}" --set actors.persistence.existingClaim=shared-actors,actors.existingSecret=keys > "$render_dir/reuse.yaml"
+grep -q 'claimName: shared-actors' "$render_dir/reuse.yaml"
+reject 'restore the actors Secret' "${bundled[@]}" --set actors.persistence.existingClaim=shared-actors
+reject 'actors.publicURL is required' "${bundled[@]}" --set actors.publicURL=
+reject 'a separate origin' "${bundled[@]}" --set actors.publicURL=https://doop.example.com
+reject 'only for external' "${bundled[@]}" --set actors.controlPlaneURL=https://other.example.com

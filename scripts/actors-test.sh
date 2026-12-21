@@ -8,7 +8,7 @@ kube=(kubectl --context "$context" -n actors-test)
 release=(doop charts/doop --kube-context "$context" -n actors-test --wait --timeout 7m
   --set image.repository=doop-app,image.tag=preview,image.digest=
   --set actors.enabled=true,actors.mode=bundled,actors.image.repository=doop-actor
-  --set actors.publicURL=https://actors.example.com,actors.signupCap=1
+  --set actors.publicURL=http://doop-actors:7100,actors.signupCap=1
   --set storage.type=local,persistence.enabled=true)
 helm install "${release[@]}"
 check() {
@@ -34,12 +34,25 @@ const path = '/api/canvases/' + canvas.id
 const frame = id ? canvas.frames[0] : await request(path + '/frames', { name: 'Hero', html: '<p>Durable</p>' })
 assert.match(frame.html, /Durable/)
 const ticket = await request(path + '/actor?frameId=' + frame.id)
-assert.equal(new URL(ticket.websocketUrl).origin, 'wss://actors.example.com')
+assert.equal(new URL(ticket.websocketUrl).origin, 'ws://doop-actors:7100')
+const socket = new WebSocket(ticket.websocketUrl)
+await new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(Error('Actor socket timed out')), 15000)
+  socket.onopen = () => { clearTimeout(timer); resolve() }
+  socket.onerror = () => reject(Error('Actor socket failed'))
+})
+socket.close()
 console.log(canvas.id)
 JS
 }
 canvas=$(check)
+[[ -n "$canvas" ]]
+key_hash() {
+  "${kube[@]}" get secret doop-actors -o jsonpath='{.data.DURABLE_ACTORS_API_KEY}' | shasum -a 256
+}
+before=$(key_hash)
 helm upgrade "${release[@]}"
+[[ $(key_hash) == "$before" ]]
 "${kube[@]}" rollout restart deploy/doop-actors
 "${kube[@]}" rollout status deploy/doop-actors --timeout=5m
 "${kube[@]}" rollout restart deploy/doop

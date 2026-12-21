@@ -23,6 +23,9 @@ actors:
   mode: external # bundled or external
   controlPlaneURL: "" # External only
   publicURL: "" # Bundled WebSocket origin, e.g. https://actors.example.com
+  ingress:
+    enabled: false # Add a second host to the app Ingress
+    tlsSecretName: ""
   image:
     repository: ghcr.io/nezdemkovski/doop-actors
     tag: "" # Defaults to the Doop image tag
