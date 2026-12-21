@@ -50,15 +50,17 @@ assert.equal(url.origin, origin.replace(/^http/, 'ws'))
 assert.equal(url.pathname, '/v1/socket')
 assert.ok(url.searchParams.has('key'))
 const socket = new WebSocket(ticket.websocketUrl)
-const message = await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(Error('Actor socket timed out')), 15000)
-  socket.onmessage = event => { clearTimeout(timer); resolve(event.data) }
+// A state broadcast can race the initial index when the app reconnects.
+const index = await new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(Error('Actor index timed out')), 15000)
+  socket.onmessage = event => {
+    const message = JSON.parse(event.data)
+    if (message.type === 'frames-index') resolve(message)
+  }
   socket.onclose = event => reject(Error('Actor socket closed early: ' + event.code))
   socket.onerror = () => reject(Error('Actor socket failed'))
-})
-socket.close()
-const index = JSON.parse(message)
-assert.equal(index.type, 'frames-index')
+  socket.addEventListener('close', () => clearTimeout(timer))
+}).finally(() => socket.close())
 assert.ok(index.frames.some(item => item.id === frame.id && item.htmlLength > 0))
 console.log(canvas.id)
 JS
