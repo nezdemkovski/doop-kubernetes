@@ -36,12 +36,16 @@ assert.match(frame.html, /Durable/)
 const ticket = await request(path + '/actor?frameId=' + frame.id)
 assert.equal(new URL(ticket.websocketUrl).origin, 'ws://doop-actors:7100')
 const socket = new WebSocket(ticket.websocketUrl)
-await new Promise((resolve, reject) => {
+const message = await new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(Error('Actor socket timed out')), 15000)
-  socket.onopen = () => { clearTimeout(timer); resolve() }
+  socket.onmessage = event => { clearTimeout(timer); resolve(event.data) }
+  socket.onclose = event => reject(Error('Actor socket closed early: ' + event.code))
   socket.onerror = () => reject(Error('Actor socket failed'))
 })
 socket.close()
+const index = JSON.parse(message)
+assert.equal(index.type, 'frames-index')
+assert.ok(index.frames.some(item => item.id === frame.id && item.htmlLength > 0))
 console.log(canvas.id)
 JS
 }
