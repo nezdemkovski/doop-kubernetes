@@ -1,6 +1,11 @@
 Doop expects requests at {{ .Values.doop.publicURL }}.
 
-{{- if not .Values.ingress.enabled }}
+{{- if include "doop.bundleActors" . }}
+Canvas WebSockets use {{ default .Values.doop.publicURL .Values.actors.publicURL }}/v1/socket.
+{{- if not (and .Values.ingress.enabled .Values.actors.ingress.enabled) }}
+Route that exact path to {{ include "doop.actorsName" . }}:7100, preserving the query string and WebSocket upgrade.
+{{- end }}
+{{- else if not .Values.ingress.enabled }}
 For a local install using the default public URL:
 
   kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "doop.fullname" . }} 4400:{{ .Values.service.port }}

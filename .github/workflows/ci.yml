@@ -37,3 +37,32 @@ jobs:
           for init in postgres-ready rustfs-bootstrap; do
             kubectl --context kind-doop-chart -n doop-chart-test logs deployment/doop -c "$init" || true
           done
+
+  canvas-actors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: doop-design/doop
+          ref: e3f38877d700c7bc2532443c0b515b4647af3e9c
+          path: upstream
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e
+        with:
+          version: v3.19.0
+      - uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
+        with:
+          cluster_name: doop-actors
+      - run: |
+          docker build -t doop-app:v0.20.0 upstream
+          docker build -t doop-actor:v0.20.0 -f Dockerfile.actors upstream
+          kind load docker-image --name doop-actors doop-app:v0.20.0 doop-actor:v0.20.0
+      - run: scripts/actors-test.sh kind-doop-actors
+      - if: failure()
+        run: |
+          kubectl --context kind-doop-actors -n actors-test get pods,pvc,events
+          kubectl --context kind-doop-actors -n actors-test logs deploy/doop-actors --tail=40

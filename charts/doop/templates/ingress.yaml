@@ -14,11 +14,23 @@ spec:
   {{- with .Values.ingress.className }}
   ingressClassName: {{ . | quote }}
   {{- end }}
-  {{- with .Values.ingress.tlsSecretName }}
+  {{- $actors := and (include "doop.bundleActors" .) .Values.actors.ingress.enabled }}
+  {{- $actorHost := $hostname }}
+  {{- if and $actors .Values.actors.publicURL }}
+    {{- $actorHost = (urlParse .Values.actors.publicURL).hostname }}
+  {{- end }}
+  {{- if or .Values.ingress.tlsSecretName (and $actors .Values.actors.ingress.tlsSecretName) }}
   tls:
+    {{- with .Values.ingress.tlsSecretName }}
     - hosts:
         - {{ $hostname | quote }}
       secretName: {{ . | quote }}
+    {{- end }}
+    {{- if and $actors .Values.actors.ingress.tlsSecretName }}
+    - hosts:
+        - {{ $actorHost | quote }}
+      secretName: {{ .Values.actors.ingress.tlsSecretName | quote }}
+    {{- end }}
   {{- end }}
   rules:
     - host: {{ $hostname | quote }}
@@ -31,4 +43,18 @@ spec:
                 name: {{ include "doop.fullname" . }}
                 port:
                   name: http
+    {{- if $actors }}
+      {{- if ne $actorHost $hostname }}
+    - host: {{ $actorHost | quote }}
+      http:
+        paths:
+      {{- end }}
+          - path: /v1/socket
+            pathType: Exact
+            backend:
+              service:
+                name: {{ include "doop.actorsName" . }}
+                port:
+                  name: http
+    {{- end }}
 {{- end }}

@@ -1,0 +1,19 @@
+# Build with the matching Doop source checkout as the context.
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 tini && rm -rf /var/lib/apt/lists/*
+COPY package.json bun.lock ./
+ENV DURABLE_ACTORS_CACHE_DIR=/opt/runtime
+RUN bun install --ignore-scripts --frozen-lockfile && \
+    bun -e 'import {fetchRuntimeExecutablePath} from "./node_modules/durable-actors/dist/runtimeInstaller.js"; await fetchRuntimeExecutablePath()' && \
+    chmod -R a+rX /opt/runtime && bun pm cache rm
+COPY actors ./actors
+COPY shared ./shared
+COPY server ./server
+COPY scripts/register-addons.mjs ./scripts/
+COPY tsconfig.json ./
+RUN mkdir -p src/integrations && bun scripts/register-addons.mjs
+ENV DURABLE_ACTORS_ENTRYPOINT=actors/actor.ts DURABLE_ACTORS_LISTEN_ADDRESS=0.0.0.0 DURABLE_ACTORS_DATA_DIR=/data/state HOME=/tmp
+USER 1000:1000
+ENTRYPOINT ["/usr/bin/tini","--"]
+CMD ["bun","node_modules/durable-actors/bin/durable-actors.js","dev","--no-watch"]

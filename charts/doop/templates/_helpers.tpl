@@ -67,6 +67,47 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- if not .Values.doop.existingSecret -}}
   {{- $reserved = append $reserved "SECRETS_ENCRYPTION_KEYS" -}}
 {{- end -}}
+{{- if (.Values.actors | default dict).enabled -}}
+  {{- if include "doop.bundleActors" . -}}
+    {{- if and .Values.doop.existingSecret (eq .Values.database.mode "external") (ne .Values.storage.type "bundled") (not (or .Values.credentials.existingSecret .Values.actors.existingSecret)) -}}
+      {{- fail "set actors.existingSecret or credentials.existingSecret when using external credentials" -}}
+    {{- end -}}
+    {{- if eq (include "doop.name" .) "doop-actors" -}}
+      {{- fail "nameOverride conflicts with bundled actor selectors" -}}
+    {{- end -}}
+    {{- if .Values.actors.controlPlaneURL -}}
+      {{- fail "actors.controlPlaneURL is only for external runtimes" -}}
+    {{- end -}}
+    {{- $url := default .Values.doop.publicURL .Values.actors.publicURL -}}
+    {{- $public := urlParse $url -}}
+    {{- if has $public.hostname (list "localhost" "127.0.0.1" "::1") -}}
+      {{- fail "bundled actors require a public URL reachable by Doop and browsers" -}}
+    {{- end -}}
+    {{- if and (eq $origin.scheme "https") (ne $public.scheme "https") -}}
+      {{- fail "actors.publicURL must use HTTPS with an HTTPS app" -}}
+    {{- end -}}
+    {{- if and .Values.ingress.enabled .Values.actors.ingress.enabled -}}
+      {{- if eq $public.hostname $origin.hostname -}}
+        {{- if or (ne $url .Values.doop.publicURL) .Values.actors.ingress.tlsSecretName -}}
+          {{- fail "shared actor Ingress uses doop.publicURL and ingress.tlsSecretName" -}}
+        {{- end -}}
+      {{- else if ne $public.scheme "https" -}}
+        {{- fail "a separate actors Ingress host requires HTTPS" -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $_ := required "actors.controlPlaneURL is required" .Values.actors.controlPlaneURL -}}
+    {{- $_ := required "actors.projectID is required" .Values.actors.projectID -}}
+    {{- $_ := required "actors.existingSecret is required" .Values.actors.existingSecret -}}
+  {{- end -}}
+  {{- /* An image digest takes precedence over a custom tag. */ -}}
+  {{- $tag := default .Chart.AppVersion .Values.image.tag -}}
+  {{- $oldRelease := and (regexMatch "^v?[0-9]+[.][0-9]+[.][0-9]+$" $tag) (semverCompare "<0.20.0" $tag) -}}
+  {{- if or $oldRelease (eq .Values.image.digest "sha256:885026f8275f08bb0dde841621367919975311caa29e0bd8d5d936b426b6d662") -}}
+    {{- fail "actors.enabled requires an actor-capable Doop image. Override image.tag and image.digest together" -}}
+  {{- end -}}
+  {{- $reserved = concat $reserved (list "DURABLE_ACTORS_CONTROL_PLANE_URL" "DURABLE_ACTORS_PROJECT_ID" "DURABLE_ACTORS_API_KEY" "DURABLE_ACTORS_SECRET" "DURABLE_ACTORS_INVOKE_API_KEY" "CANVAS_ACTORS_SIGNUP_CAP") -}}
+{{- end -}}
 {{- $names := dict -}}
 {{- range .Values.doop.extraEnv -}}
   {{- if or (has .name $reserved) (hasKey $names .name) -}}
@@ -82,6 +123,24 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 
 {{- define "doop.rustfsName" -}}
 {{- printf "%s-rustfs" (include "doop.fullname" . | trunc 56 | trimSuffix "-") -}}
+{{- end -}}
+
+{{- define "doop.bundleActors" -}}
+{{- with .Values.actors -}}
+  {{- if and .enabled (eq .mode "bundled") -}}true{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "doop.actorsName" -}}
+{{- printf "%s-actors" (include "doop.fullname" . | trunc 56 | trimSuffix "-") -}}
+{{- end -}}
+
+{{- define "doop.actorsURL" -}}
+{{- if include "doop.bundleActors" . -}}
+  {{- printf "http://%s:7100" (include "doop.actorsName" .) -}}
+{{- else -}}
+  {{- .Values.actors.controlPlaneURL -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "doop.runtimeSecret" -}}
@@ -144,6 +203,9 @@ app.kubernetes.io/instance: {{ .root.Release.Name }}
 
 {{- define "doop.hasPersistentData" -}}
 {{- $claims := list -}}
+{{- if include "doop.bundleActors" . -}}
+  {{- $claims = append $claims (include "doop.backendClaimName" (dict "name" (include "doop.actorsName" .) "persistence" .Values.actors.persistence)) -}}
+{{- end -}}
 {{- if eq .Values.database.mode "bundled" -}}
   {{- $claims = append $claims (include "doop.backendClaimName" (dict "name" (include "doop.postgresName" .) "persistence" .Values.postgresql.persistence)) -}}
 {{- end -}}
@@ -154,6 +216,7 @@ app.kubernetes.io/instance: {{ .root.Release.Name }}
   {{- $claims = append $claims (include "doop.claimName" .) -}}
 {{- end -}}
 {{- if or
+  (and (include "doop.bundleActors" .) .Values.actors.persistence.existingClaim)
   (and (eq .Values.database.mode "bundled") .Values.postgresql.persistence.existingClaim)
   (and (eq .Values.storage.type "bundled") .Values.rustfs.persistence.existingClaim)
   (and .Values.persistence.enabled .Values.persistence.existingClaim)
