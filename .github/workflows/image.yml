@@ -3,10 +3,6 @@ name: Publish Doop image
 on:
   workflow_dispatch:
     inputs:
-      rebuild:
-        description: Packaging revision (0 for a new upstream version, 1 for -r1)
-        type: string
-        default: "0"
       version:
         description: Upstream Doop version without the v prefix
         required: true
@@ -33,22 +29,17 @@ jobs:
       packages: write
     steps:
       - name: Validate release coordinates
-        id: release
         env:
-          REBUILD: ${{ inputs.rebuild }}
           VERSION: ${{ inputs.version }}
           REVISION: ${{ inputs.revision }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
-          [[ "$REBUILD" =~ ^(0|[1-9][0-9]*)$ ]]
-          if [[ "$REBUILD" != 0 ]]; then VERSION="$VERSION-r$REBUILD"; fi
-          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Confirm the version has not been published
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           package="user/packages/container/doop"
@@ -95,7 +86,7 @@ jobs:
           file: ./upstream/Dockerfile
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/nezdemkovski/doop:${{ steps.release.outputs.tag }}
+          tags: ghcr.io/nezdemkovski/doop:${{ inputs.version }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.url=https://github.com/doop-design/doop
@@ -104,6 +95,6 @@ jobs:
             org.opencontainers.image.licenses=AGPL-3.0-only
       - name: Record the published image digest
         env:
-          VERSION: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ inputs.version }}
           DIGEST: ${{ steps.image.outputs.digest }}
         run: printf '\x60ghcr.io/nezdemkovski/doop:%s@%s\x60\n' "$VERSION" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"

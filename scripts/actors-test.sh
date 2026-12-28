@@ -14,8 +14,7 @@ options=(--kube-context "$context" -n actors-test --wait --timeout 7m
   --set doop.publicURL=http://traefik.actors-test.svc.cluster.local,actors.signupCap=1
   --set ingress.enabled=true,ingress.className=traefik
   --set storage.type=local,persistence.enabled=true)
-# Start with the last separate runtime and exercise its existing SQLite data.
-helm install doop doop --repo https://nezdemkovski.github.io/doop-kubernetes --version 0.1.3 "${options[@]}"
+helm install doop charts/doop "${options[@]}"
 check() {
   "${kube[@]}" exec -i deploy/doop -c doop -- node --input-type=module - "$@" <<'JS'
 import assert from 'node:assert/strict'

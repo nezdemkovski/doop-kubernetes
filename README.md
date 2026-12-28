@@ -62,7 +62,8 @@ Starting with chart 0.1.4, the app and bundled runtime use one image pinned by d
 They run in separate Deployments. The app starts Node and the runtime starts Bun.
 The runtime keeps its own SQLite claim and the same project ID and key on upgrade.
 
-To upgrade from 0.1.3, pass your existing configuration with the new chart defaults.
+The standalone community runtime from 0.1.3 is retired. For bundled actors,
+use 0.1.4 or newer for installs and recovery. To upgrade from 0.1.3, pass your existing configuration with the new chart defaults.
 Remove old image pins from your values to pick up the unified build. Avoid
 `--reuse-values` when switching images as it retains the previous defaults.
 An explicit `actors.image` (repository, tag and digest) selects a legacy standalone

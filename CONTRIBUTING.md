@@ -31,11 +31,10 @@ our Dockerfile with the upstream build context and exclusions. Keep the web
 build and Node runtime aligned with the upstream Dockerfile. The deps stage
 includes the locked Durable Actors SDK for the optional Bun process.
 
-Run the image workflow on main with the upstream version and revision. For
-packaging changes to a published version, set `rebuild` to the next integer
-(e.g. `1` publishes `0.20.0-r1`). Pin that tag and digest in `image`, keeping
-`appVersion` at the upstream version. The actor CI job installs 0.1.3 and
-upgrades the same canvas to the pinned image on a disposable kind cluster.
+Run the image workflow on main with the upstream version and revision.
+Pin the digest in `image.digest`. The app and runtime use `appVersion` as
+their tag. The actor CI job installs and upgrades the pinned chart on a
+disposable kind cluster, then verifies canvas data after both pods restart.
 
 ## Publish a chart
 

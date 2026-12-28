@@ -1,8 +1,8 @@
 image:
   repository: ghcr.io/nezdemkovski/doop
   # The chart appVersion is used when tag is empty.
-  tag: "0.20.0-r1"
-  digest: sha256:0b66e4ab7daac27365b2a3795b06c439c7b6bea11724136ead5e76ffc50fe17a
+  tag: ""
+  digest: sha256:b8d85a990b115eb846a21194f8e909c191ef597ef73d8c936d1532b42c9a719a
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
