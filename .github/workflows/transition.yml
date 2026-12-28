@@ -1,0 +1,51 @@
+name: Doop 0.20.0 packaging transition
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        type: choice
+        required: true
+        options: [promote, cleanup]
+permissions:
+  contents: read
+  packages: write
+concurrency: publish-doop-image
+jobs:
+  transition:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote the verified build or retire obsolete packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: ${{ inputs.phase }}
+        run: |
+          set -euo pipefail
+          repo=ghcr.io/nezdemkovski/doop
+          api=user/packages/container
+          built=sha256:0b66e4ab7daac27365b2a3795b06c439c7b6bea11724136ead5e76ffc50fe17a
+          digest() {
+            gh api "$api/doop/versions?per_page=100" | jq -er --arg tag "$1" '.[] | select(.metadata.container.tags|index($tag)) | .name'
+          }
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ "$PHASE" == promote ]]; then
+            test "$(digest 0.20.0)" = sha256:b3dbdb8ca8f3054e11f61b114de36f49b5c2ffc3048f0906f83a6a8984b67980
+            test "$(digest 0.20.0-r1)" = "$built"
+            # Distinct index so GHCR can retire the temporary tag without deleting the release.
+            docker buildx imagetools create --annotation index:org.opencontainers.image.version=0.20.0 -t "$repo:0.20.0" "$repo@$built"
+          fi
+          release=$(digest 0.20.0)
+          test "$release" != "$built"
+          for ref in "$release" "$built"; do
+            docker buildx imagetools inspect --raw "$repo@$ref" | jq -eS '.manifests | map(.digest)' > "$ref"
+          done
+          cmp "$release" "$built"
+          echo "Verified release $release"
+          if [[ "$PHASE" == cleanup ]]; then
+            gh api "$api/doop-actors/versions" | jq -e 'map(.id) | sort == [1858853185,1858853241,1858853294]'
+            gh api "$api/doop/versions/1859195589" | jq -e --arg d "$built" '.name==$d and .metadata.container.tags==["0.20.0-r1"]'
+            gh api --method DELETE "$api/doop/versions/1859195589"
+            test "$(digest 0.20.0)" = "$release"
+            docker buildx imagetools inspect "$repo@$release"
+            gh api --method DELETE "$api/doop-actors"
+          fi
