@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: doop-design/doop
-          ref: 2f34f91c81dbf63f0a1ba8ce8e4c0ceeb34ac89b
+          ref: e3f38877d700c7bc2532443c0b515b4647af3e9c
           path: upstream
           persist-credentials: false
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e
@@ -58,9 +58,9 @@ jobs:
         with:
           cluster_name: doop-actors
       - run: |
-          docker build -t doop-app:preview upstream
-          docker build -t doop-actor:preview -f Dockerfile.actors upstream
-          kind load docker-image --name doop-actors doop-app:preview doop-actor:preview
+          docker build -t doop-app:v0.20.0 upstream
+          docker build -t doop-actor:v0.20.0 -f Dockerfile.actors upstream
+          kind load docker-image --name doop-actors doop-app:v0.20.0 doop-actor:v0.20.0
       - run: scripts/actors-test.sh kind-doop-actors
       - if: failure()
         run: |

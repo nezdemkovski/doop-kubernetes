@@ -35,7 +35,7 @@ before starting Doop. Verify a known actor frame and a WebSocket edit on an isol
 
 Disabling actors removes the workload. Helm keeps the generated Secret and, with the default
 `actors.persistence.retain: true`, the PVC. To stop enrollment use `signupCap: 0` and disable the
-account flags. Before disabling the runtime, [move actor data back](../README.md#canvas-actors-preview)
+account flags. Before disabling the runtime, [move actor data back](../README.md#canvas-actors)
 or keep the original runtime available to the app in external mode.
 
 ## Upgrade boundaries

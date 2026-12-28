@@ -55,19 +55,19 @@ For AWS S3, leave `storage.s3.endpoint` empty. For a compatible provider, set th
 
 When moving an existing installation, bring over the database and asset objects together. Switching chart values alone does not copy their contents.
 
-### Canvas actors (preview)
+### Canvas actors
 
-Actors are off by default. The pinned Doop 0.19.0 predates [canvas actors](https://github.com/doop-design/doop/pull/913).
-Build both images from the same upstream revision before trying bundled mode. CI tests this pair on a disposable kind cluster.
+Actors are off by default. Doop 0.20.0 supports [canvas actors](https://github.com/doop-design/doop/pull/913).
+For a local build, use the same release for both images. CI tests this pair on a disposable kind cluster.
 
 ```bash
 git clone https://github.com/doop-design/doop.git upstream
-git -C upstream checkout --detach 2f34f91c81dbf63f0a1ba8ce8e4c0ceeb34ac89b
-docker build -t doop-app:preview upstream
-docker build -t doop-actor:preview -f Dockerfile.actors upstream
-kind load docker-image doop-app:preview doop-actor:preview
+git -C upstream checkout --detach e3f38877d700c7bc2532443c0b515b4647af3e9c
+docker build -t doop-app:v0.20.0 upstream
+docker build -t doop-actor:v0.20.0 -f Dockerfile.actors upstream
+kind load docker-image doop-app:v0.20.0 doop-actor:v0.20.0
 helm install demo charts/doop -f examples/actors.yaml \
-  --set image.repository=doop-app,image.tag=preview,image.digest=,actors.image.repository=doop-actor
+  --set image.repository=doop-app,image.tag=v0.20.0,image.digest=,actors.image.repository=doop-actor
 ```
 
 For a registry install, set repository, tag and digest for both `image` and `actors.image`.
@@ -109,7 +109,7 @@ including manual enrollments. Existing canvases stay in place.
 
 Back up the runtime alongside PostgreSQL and assets. Lowering the cap leaves enrolled accounts active.
 Before disconnecting the runtime or rolling back Doop, stop writes and follow the
-[upstream move-back procedure](https://github.com/doop-design/doop/blob/2f34f91c81dbf63f0a1ba8ce8e4c0ceeb34ac89b/README.md#optional-canvas-actors)
+[upstream move-back procedure](https://github.com/doop-design/doop/blob/e3f38877d700c7bc2532443c0b515b4647af3e9c/README.md#optional-canvas-actors)
 for every affected account. Keep the same runtime and credentials available until migration is verified.
 
 ## Configuration

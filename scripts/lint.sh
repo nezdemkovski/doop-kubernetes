@@ -59,7 +59,7 @@ helm template demo "$chart" --is-upgrade --set actors=null,credentials.existingS
 
 # A custom tag alone still pulls the chart's pinned 0.19.0 digest.
 actors=(--set actors.enabled=true,actors.controlPlaneURL=https://actors.example.com,actors.projectID=design,actors.existingSecret=doop-actors)
-preview=(--set image.tag=main-2f34f91,image.digest=)
+preview=(--set image.tag=0.20.0,image.digest=)
 if grep -Eq 'DURABLE_ACTORS_|CANVAS_ACTORS_' "$render_dir/bundled.yaml" "$render_dir/legacy.yaml"; then
   echo 'Unexpected actor configuration in the default deployment' >&2
   exit 1
