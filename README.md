@@ -58,16 +58,9 @@ When moving an existing installation, bring over the database and asset objects 
 ### Canvas actors
 
 Actors are off by default. Doop 0.20.0 supports [canvas actors](https://github.com/doop-design/doop/pull/913).
-Starting with chart 0.1.4, the app and bundled runtime use one image pinned by digest.
-They run in separate Deployments. The app starts Node and the runtime starts Bun.
-The runtime keeps its own SQLite claim and the same project ID and key on upgrade.
-
-The standalone community runtime from 0.1.3 is retired. For bundled actors,
-use 0.1.4 or newer for installs and recovery. To upgrade from 0.1.3, pass your existing configuration with the new chart defaults.
-Remove old image pins from your values to pick up the unified build. Avoid
-`--reuse-values` when switching images as it retains the previous defaults.
-An explicit `actors.image` (repository, tag and digest) selects a legacy standalone
-image with its own entrypoint. For a custom unified build, override only `image`.
+The app and bundled runtime share one image pinned by digest. Set `image` once for both Deployments.
+The app starts Node and the runtime starts Bun. The runtime keeps its SQLite volume,
+project ID and key on upgrade.
 
 Replace the example hostname and TLS Secret in [actors.yaml](examples/actors.yaml).
 Bundled actors use `doop.publicURL` by default. With the app Ingress enabled, the same hostname

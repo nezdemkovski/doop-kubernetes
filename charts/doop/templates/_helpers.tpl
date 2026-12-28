@@ -67,7 +67,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- if not .Values.doop.existingSecret -}}
   {{- $reserved = append $reserved "SECRETS_ENCRYPTION_KEYS" -}}
 {{- end -}}
-{{- if (.Values.actors | default dict).enabled -}}
+{{- if .Values.actors.enabled -}}
   {{- if include "doop.bundleActors" . -}}
     {{- if and .Values.doop.existingSecret (eq .Values.database.mode "external") (ne .Values.storage.type "bundled") (not (or .Values.credentials.existingSecret .Values.actors.existingSecret)) -}}
       {{- fail "set actors.existingSecret or credentials.existingSecret when using external credentials" -}}

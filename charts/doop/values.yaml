@@ -20,14 +20,12 @@ doop:
 # Requires an actor-capable Doop image. An external runtime must already serve CanvasActor.
 actors:
   enabled: false
-  mode: external # bundled or external
+  mode: external # Use bundled to run the runtime with the app image
   controlPlaneURL: "" # External only
   publicURL: "" # Defaults to doop.publicURL for bundled actors
   ingress:
     enabled: true # Route /v1/socket when the app Ingress is enabled
     tlsSecretName: ""
-  # By default the runtime uses the same pinned image as the app.
-  # Legacy standalone images can supply actors.image with repository, tag and digest.
   persistence:
     existingClaim: ""
     storageClass: ""

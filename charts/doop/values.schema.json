@@ -77,7 +77,6 @@
           },
           "required": ["enabled", "tlsSecretName"]
         },
-        "image": { "$ref": "#/properties/postgresql/properties/image" },
         "persistence": { "$ref": "#/properties/postgresql/properties/persistence" },
         "resources": { "type": "object" },
         "controlPlaneURL": {
@@ -92,7 +91,7 @@
         },
         "signupCap": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
       },
-      "required": ["enabled", "controlPlaneURL", "projectID", "existingSecret", "signupCap"]
+      "required": ["enabled", "mode", "controlPlaneURL", "projectID", "existingSecret", "signupCap"]
     },
     "doop": {
       "type": "object",
@@ -513,6 +512,7 @@
   "required": [
     "image",
     "doop",
+    "actors",
     "database",
     "storage",
     "persistence",

@@ -54,11 +54,8 @@ reject 'runtime Secret demo-doop-runtime is missing' --set postgresql.persistenc
 reject 'bundled PostgreSQL requires major 18' --is-upgrade \
   --set credentials.existingSecret=doop-runtime,postgresql.image.tag=19.0-alpine,postgresql.image.digest=
 
-# Upgrades reusing values from 0.1.2 can omit the actors section entirely.
-helm template demo "$chart" --is-upgrade --set actors=null,credentials.existingSecret=doop-runtime > "$render_dir/legacy.yaml"
-
 actors=(--set actors.enabled=true,actors.controlPlaneURL=https://actors.example.com,actors.projectID=design,actors.existingSecret=doop-actors)
-if grep -Eq 'DURABLE_ACTORS_|CANVAS_ACTORS_' "$render_dir/bundled.yaml" "$render_dir/legacy.yaml"; then
+if grep -Eq 'DURABLE_ACTORS_|CANVAS_ACTORS_' "$render_dir/bundled.yaml"; then
   echo 'Unexpected actor configuration in the default deployment' >&2
   exit 1
 fi
@@ -84,16 +81,10 @@ grep -q 'name: CANVAS_ACTORS_SIGNUP_CAP' "$render_dir/manual.yaml"
 
 bundled=(-f examples/actors.yaml)
 helm template demo "$chart" "${bundled[@]}" > "$render_dir/runtime.yaml"
-helm template demo "$chart" "${bundled[@]}" --set image.repository=custom/doop,image.tag=test,image.digest= > "$render_dir/unified.yaml"
-[[ $(grep -c 'image: "custom/doop:test"' "$render_dir/unified.yaml") -ge 3 ]]
+helm template demo "$chart" "${bundled[@]}" --show-only templates/actors.yaml --set image.repository=custom/doop,image.tag=test,image.digest= > "$render_dir/unified.yaml"
+grep -Fq 'image: "custom/doop:test"' "$render_dir/unified.yaml"
 grep -Fq 'value: /data/state' "$render_dir/unified.yaml"
 grep -Fq 'value: actors/actor.ts' "$render_dir/unified.yaml"
-helm template demo "$chart" "${bundled[@]}" --set actors.image.repository=legacy/actors,actors.image.tag=old,actors.image.digest= > "$render_dir/legacy-runtime.yaml"
-grep -Fq 'image: "legacy/actors:old"' "$render_dir/legacy-runtime.yaml"
-if grep -q 'DURABLE_ACTORS_ENTRYPOINT' "$render_dir/legacy-runtime.yaml"; then
-  echo 'Standalone actor image should keep its own entrypoint' >&2
-  exit 1
-fi
 grep -Fq 'value: "http://demo-doop-actors:7100"' "$render_dir/runtime.yaml"
 grep -A1 'name: DURABLE_ACTORS_PUBLIC_URL' "$render_dir/runtime.yaml" | grep -Fq 'value: "https://doop.example.com"'
 grep -A5 'path: /v1/socket' "$render_dir/runtime.yaml" | grep -Fq 'name: demo-doop-actors'

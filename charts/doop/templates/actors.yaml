@@ -60,14 +60,8 @@ spec:
       {{- end }}
       containers:
         - name: actors
-          {{- with $actors.image }}
-          {{- $image := deepCopy . }}
-          {{- $_ := set $image "tag" (default $.Chart.AppVersion .tag) }}
-          image: {{ include "doop.backendImage" $image | quote }}
-          {{- else }}
           image: {{ include "doop.image" . | quote }}
           command: ["/usr/bin/tini", "--", "bun", "node_modules/durable-actors/bin/durable-actors.js", "dev", "--no-watch"]
-          {{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- include "doop.restrictedContainer" . | nindent 12 }}
@@ -75,7 +69,6 @@ spec:
             - name: http
               containerPort: 7100
           env:
-            {{- if not $actors.image }}
             - name: HOME
               value: /tmp
             - name: DURABLE_ACTORS_ENTRYPOINT
@@ -84,7 +77,6 @@ spec:
               value: "0.0.0.0"
             - name: DURABLE_ACTORS_DATA_DIR
               value: /data/state
-            {{- end }}
             - name: DURABLE_ACTORS_PROJECT_ID
               value: {{ default "default" $actors.projectID | quote }}
             - name: DURABLE_ACTORS_PUBLIC_URL
