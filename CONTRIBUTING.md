@@ -15,15 +15,27 @@ kind delete cluster --name doop-chart
 
 Use an amd64 kind node with a default StorageClass for the smoke test. The test runner requires Helm, kubectl, jq, OpenSSL and GnuPG. CI installs the full stack under Kubernetes Restricted Pod Security, exercises HTTP, MCP, RustFS uploads and Chromium, confirms credentials and data survive an upgrade and pod replacement, installs a second release with external PostgreSQL and S3, and restores an encrypted backup into a clean namespace. It also checks that Helm rejects a missing Secret, a missing key, and a bundled PostgreSQL major change. Run the scripts only against the disposable kind cluster. The renderer uses the Chromium shipped with the public image.
 
-To rebuild the matching upstream image for debugging:
+To rebuild the unified image for debugging in a fresh checkout:
 
 ```bash
 upstream_revision=$(helm show chart charts/doop | awk '$1 == "io.github.nezdemkovski/upstream-revision:" { gsub(/"/, "", $2); print $2 }')
 test -n "$upstream_revision"
 git clone https://github.com/doop-design/doop.git doop-upstream
 git -C doop-upstream checkout --detach "$upstream_revision"
+cp Dockerfile doop-upstream/Dockerfile
 docker buildx build --platform linux/amd64 --load -t doop:local ./doop-upstream
 ```
+
+The image workflow checks out the upstream tag, verifies its commit and uses
+our Dockerfile with the upstream build context and exclusions. Keep the web
+build and Node runtime aligned with the upstream Dockerfile. The deps stage
+includes the locked Durable Actors SDK for the optional Bun process.
+
+Run the image workflow on main with the upstream version and revision. For
+packaging changes to a published version, set `rebuild` to the next integer
+(e.g. `1` publishes `0.20.0-r1`). Pin that tag and digest in `image`, keeping
+`appVersion` at the upstream version. The actor CI job installs 0.1.3 and
+upgrades the same canvas to the pinned image on a disposable kind cluster.
 
 ## Publish a chart
 

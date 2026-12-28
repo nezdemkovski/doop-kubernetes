@@ -84,6 +84,16 @@ grep -q 'name: CANVAS_ACTORS_SIGNUP_CAP' "$render_dir/manual.yaml"
 
 bundled=(-f examples/actors.yaml)
 helm template demo "$chart" "${bundled[@]}" > "$render_dir/runtime.yaml"
+helm template demo "$chart" "${bundled[@]}" --set image.repository=custom/doop,image.tag=test,image.digest= > "$render_dir/unified.yaml"
+[[ $(grep -c 'image: "custom/doop:test"' "$render_dir/unified.yaml") -ge 3 ]]
+grep -Fq 'value: /data/state' "$render_dir/unified.yaml"
+grep -Fq 'value: actors/actor.ts' "$render_dir/unified.yaml"
+helm template demo "$chart" "${bundled[@]}" --set actors.image.repository=legacy/actors,actors.image.tag=old,actors.image.digest= > "$render_dir/legacy-runtime.yaml"
+grep -Fq 'image: "legacy/actors:old"' "$render_dir/legacy-runtime.yaml"
+if grep -q 'DURABLE_ACTORS_ENTRYPOINT' "$render_dir/legacy-runtime.yaml"; then
+  echo 'Standalone actor image should keep its own entrypoint' >&2
+  exit 1
+fi
 grep -Fq 'value: "http://demo-doop-actors:7100"' "$render_dir/runtime.yaml"
 grep -A1 'name: DURABLE_ACTORS_PUBLIC_URL' "$render_dir/runtime.yaml" | grep -Fq 'value: "https://doop.example.com"'
 grep -A5 'path: /v1/socket' "$render_dir/runtime.yaml" | grep -Fq 'name: demo-doop-actors'

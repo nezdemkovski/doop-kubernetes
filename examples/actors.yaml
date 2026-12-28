@@ -1,4 +1,4 @@
-# Overlay on values with matching actor-capable application and runtime images.
+# The app and bundled runtime share the chart’s pinned image.
 doop:
   publicURL: https://doop.example.com
 ingress:

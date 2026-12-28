@@ -9,13 +9,13 @@ kube=(kubectl --context "$context" -n actors-test)
 helm install traefik traefik --repo https://traefik.github.io/charts --version 43.3.1 \
   --kube-context "$context" -n actors-test --wait --skip-crds \
   --set service.spec.type=ClusterIP,providers.kubernetesCRD.enabled=false,providers.kubernetesGateway.enabled=false
-release=(doop charts/doop --kube-context "$context" -n actors-test --wait --timeout 7m
-  --set image.repository=doop-app,image.tag=v0.20.0,image.digest=
-  --set actors.enabled=true,actors.mode=bundled,actors.image.repository=doop-actor,actors.image.digest=
+options=(--kube-context "$context" -n actors-test --wait --timeout 7m
+  --set actors.enabled=true,actors.mode=bundled
   --set doop.publicURL=http://traefik.actors-test.svc.cluster.local,actors.signupCap=1
   --set ingress.enabled=true,ingress.className=traefik
   --set storage.type=local,persistence.enabled=true)
-helm install "${release[@]}"
+# Start with the last separate runtime and exercise its existing SQLite data.
+helm install doop doop --repo https://nezdemkovski.github.io/doop-kubernetes --version 0.1.3 "${options[@]}"
 check() {
   "${kube[@]}" exec -i deploy/doop -c doop -- node --input-type=module - "$@" <<'JS'
 import assert from 'node:assert/strict'
@@ -71,7 +71,14 @@ key_hash() {
   "${kube[@]}" get secret doop-runtime -o jsonpath='{.data.DURABLE_ACTORS_API_KEY}' | shasum -a 256
 }
 before=$(key_hash)
-helm upgrade "${release[@]}"
+claim=$("${kube[@]}" get pvc/doop-actors-data -o jsonpath='{.metadata.uid}')
+helm upgrade doop charts/doop --reset-values "${options[@]}"
+[[ $("${kube[@]}" get pvc/doop-actors-data -o jsonpath='{.metadata.uid}') == "$claim" ]]
+image() {
+  "${kube[@]}" get deploy/"$1" -o jsonpath='{.spec.template.spec.containers[0].image}'
+}
+[[ $(image doop) == "$(image doop-actors)" ]]
+[[ $(check "$canvas") == "$canvas" ]]
 [[ $(key_hash) == "$before" ]]
 "${kube[@]}" rollout restart deploy/doop-actors
 "${kube[@]}" rollout status deploy/doop-actors --timeout=5m

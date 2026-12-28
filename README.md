@@ -58,19 +58,16 @@ When moving an existing installation, bring over the database and asset objects 
 ### Canvas actors
 
 Actors are off by default. Doop 0.20.0 supports [canvas actors](https://github.com/doop-design/doop/pull/913).
-For a local build, use the same release for both images. CI tests this pair on a disposable kind cluster.
+Starting with chart 0.1.4, the app and bundled runtime use one image pinned by digest.
+They run in separate Deployments. The app starts Node and the runtime starts Bun.
+The runtime keeps its own SQLite claim and the same project ID and key on upgrade.
 
-```bash
-git clone https://github.com/doop-design/doop.git upstream
-git -C upstream checkout --detach e3f38877d700c7bc2532443c0b515b4647af3e9c
-docker build -t doop-app:v0.20.0 upstream
-docker build -t doop-actor:v0.20.0 -f Dockerfile.actors upstream
-kind load docker-image doop-app:v0.20.0 doop-actor:v0.20.0
-helm install demo charts/doop -f examples/actors.yaml \
-  --set image.repository=doop-app,image.tag=v0.20.0,image.digest=,actors.image.repository=doop-actor,actors.image.digest=
-```
+To upgrade from 0.1.3, pass your existing configuration with the new chart defaults.
+Remove old image pins from your values to pick up the unified build. Avoid
+`--reuse-values` when switching images as it retains the previous defaults.
+An explicit `actors.image` (repository, tag and digest) selects a legacy standalone
+image with its own entrypoint. For a custom unified build, override only `image`.
 
-The chart pins both registry images by digest.
 Replace the example hostname and TLS Secret in [actors.yaml](examples/actors.yaml).
 Bundled actors use `doop.publicURL` by default. With the app Ingress enabled, the same hostname
 and certificate serve both WebSockets. Doop calls the runtime internally over ClusterIP on port 7100.
@@ -159,6 +156,6 @@ Uninstall with `helm uninstall doop -n doop`. Reuse retained PVCs and the runtim
 
 Open an issue or pull request for packaging, documentation and Kubernetes integration. If the problem also happens with upstream Docker Compose, report it in [Doop](https://github.com/doop-design/doop/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for local tests and release steps.
 
-The chart and repository tooling use [Apache-2.0](LICENSE). The Doop image is built from the unmodified upstream [AGPL-3.0 source](https://github.com/doop-design/doop) with its Dockerfile. The [chart metadata](charts/doop/Chart.yaml) records the exact source revision. This project is maintained independently of Doop.
+The chart and repository tooling use [Apache-2.0](LICENSE). The Doop image is built from the unmodified upstream [AGPL-3.0 source](https://github.com/doop-design/doop) with the [community Dockerfile](Dockerfile). The [chart metadata](charts/doop/Chart.yaml) records the exact source revision. This project is maintained independently of Doop.
 
 Banner artwork uses the [Doop logo](https://doop.design/logo.png) and the [official Kubernetes logo](https://github.com/cncf/artwork/tree/main/projects/kubernetes).
