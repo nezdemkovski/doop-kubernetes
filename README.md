@@ -67,10 +67,10 @@ docker build -t doop-app:v0.20.0 upstream
 docker build -t doop-actor:v0.20.0 -f Dockerfile.actors upstream
 kind load docker-image doop-app:v0.20.0 doop-actor:v0.20.0
 helm install demo charts/doop -f examples/actors.yaml \
-  --set image.repository=doop-app,image.tag=v0.20.0,image.digest=,actors.image.repository=doop-actor
+  --set image.repository=doop-app,image.tag=v0.20.0,image.digest=,actors.image.repository=doop-actor,actors.image.digest=
 ```
 
-For a registry install, set repository, tag and digest for both `image` and `actors.image`.
+The chart pins both registry images by digest.
 Replace the example hostname and TLS Secret in [actors.yaml](examples/actors.yaml).
 Bundled actors use `doop.publicURL` by default. With the app Ingress enabled, the same hostname
 and certificate serve both WebSockets. Doop calls the runtime internally over ClusterIP on port 7100.

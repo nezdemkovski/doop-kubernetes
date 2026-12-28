@@ -2,7 +2,7 @@ image:
   repository: ghcr.io/nezdemkovski/doop
   # The chart appVersion is used when tag is empty.
   tag: ""
-  digest: sha256:885026f8275f08bb0dde841621367919975311caa29e0bd8d5d936b426b6d662
+  digest: sha256:b3dbdb8ca8f3054e11f61b114de36f49b5c2ffc3048f0906f83a6a8984b67980
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
@@ -29,7 +29,7 @@ actors:
   image:
     repository: ghcr.io/nezdemkovski/doop-actors
     tag: "" # Defaults to the Doop image tag
-    digest: ""
+    digest: sha256:55a91929d24c4d487cdf34a0b7ba0de045b728b87d5465601ec05c4fab90e904
   persistence:
     existingClaim: ""
     storageClass: ""

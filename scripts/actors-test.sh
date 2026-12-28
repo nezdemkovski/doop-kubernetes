@@ -11,7 +11,7 @@ helm install traefik traefik --repo https://traefik.github.io/charts --version 4
   --set service.spec.type=ClusterIP,providers.kubernetesCRD.enabled=false,providers.kubernetesGateway.enabled=false
 release=(doop charts/doop --kube-context "$context" -n actors-test --wait --timeout 7m
   --set image.repository=doop-app,image.tag=v0.20.0,image.digest=
-  --set actors.enabled=true,actors.mode=bundled,actors.image.repository=doop-actor
+  --set actors.enabled=true,actors.mode=bundled,actors.image.repository=doop-actor,actors.image.digest=
   --set doop.publicURL=http://traefik.actors-test.svc.cluster.local,actors.signupCap=1
   --set ingress.enabled=true,ingress.className=traefik
   --set storage.type=local,persistence.enabled=true)
